@@ -1,12 +1,12 @@
 ---
 name: hasheous
-description: Identifies retro game ROMs by their file or hash (CRC32, MD5, SHA-1, SHA-256) and finds their game, platform, publisher, and IGDB, TheGamesDB, and other metadata IDs, using the hasheous command-line tool and the Hasheous database. Use when the user wants to identify, verify, or match a ROM, look up a ROM hash, or mentions Hasheous.
+description: Identifies retro game ROMs by their file or hash (CRC32, MD5, SHA-1, SHA-256), finds their game, platform, publisher, description, and IGDB, TheGamesDB, RetroAchievements, and other metadata IDs, and downloads their box art, screenshots, logos, and other thumbnails, using the hasheous command-line tool and the Hasheous database. Use when the user wants to identify, verify, or match a ROM, look up a ROM hash, get game info from a ROM, download cover art, box art, or a thumbnail for a game, or mentions Hasheous.
 license: MIT
 compatibility: Requires the hasheous CLI from https://github.com/robloach/hasheous-cli (Bash 4.2+, curl or GNU Wget 1.15+, and jq) and network access to hasheous.org.
 metadata:
   author: Rob Loach
   version: "0.1.0"
-allowed-tools: Bash(hasheous lookup:*) Bash(hasheous platforms:*) Bash(hasheous status:*) Bash(hasheous config show:*)
+allowed-tools: Bash(hasheous lookup:*) Bash(hasheous thumb:*) Bash(hasheous platforms:*) Bash(hasheous status:*) Bash(hasheous config show:*)
 ---
 
 # Hasheous
@@ -20,10 +20,29 @@ allowed-tools: Bash(hasheous lookup:*) Bash(hasheous platforms:*) Bash(hasheous 
 
 ## Rules
 
-- **Ask before changing anything.** Get the user's go-ahead before `config set`, and `hasheous api` with POST to anything other than `/Lookup/ByHash`. Lookups are always fine.
+- **Ask before changing anything.** Get the user's go-ahead before `config set`, `thumb --force` (it replaces an existing file), and `hasheous api` with POST to anything other than `/Lookup/ByHash`. Lookups, and `thumb` without `--force`, are always fine; `thumb` only creates new files.
 - **Read with `--json`.** Add `--json` and parse with `jq` when you need data. Leave it off when the user just wants to see the result.
 - **A 404 means no match.** Exit code 5 with "not found in any signature database" means Hasheous doesn't know that ROM; it's not an error to retry.
 - `-u`, `-k`, and `-c` go before the command: `hasheous -c FILE lookup game.bin`.
+
+## Workflows
+
+### Identify ROMs
+
+1. Run `hasheous lookup FILE` on the ROM or its `.zip`. Show the user the result as it prints.
+2. For several files, run `lookup` on each in turn, adding `--json` to collect the results, and summarize them in one table. A file that exits 5 isn't in Hasheous; list it as unmatched and carry on.
+3. For a ROM's ID in one database, such as to link it to RetroAchievements, use `--id SOURCE`, e.g. `hasheous lookup FILE --id RetroAchievements`.
+
+### Get box art or other images
+
+1. Run `hasheous thumb FILE -t DIR` to save the image Hasheous has, usually box art, into `DIR`. Tell the user the path it printed.
+2. If it exits 5 with "no thumbnail", or the user wants a different image, try TheGamesDB: `hasheous thumb FILE -t DIR --source thegamesdb --image boxart`. `--image` also takes `fanart`, `screenshot`, `clearlogo`, `banner`, and `titlescreen`.
+3. If the file exists already, `thumb` stops with exit 2. Ask the user before adding `--force`, or pick another folder.
+4. A `.zip` holding several files can't be used with `thumb`; ask the user which file inside it they mean, and pass its hash from `unzip -v ZIP` with `--type crc`.
+
+### Find a platform
+
+Run `hasheous platforms "NAME"` with words from the platform's full name, e.g. `hasheous platforms "mega drive"`. If nothing matches, try other words from the name before telling the user it isn't there.
 
 ## Commands
 
@@ -31,7 +50,7 @@ allowed-tools: Bash(hasheous lookup:*) Bash(hasheous platforms:*) Bash(hasheous 
 |---|---|---|
 | `lookup FILE\|HASH` | Identify a ROM. A file is hashed with MD5 and SHA-1, plus CRC32 when `crc32` or `gzip` is installed. With `unzip`, a `.zip` has each file inside looked up, under a `==> NAME <==` heading when there are several. A file that doesn't match is retried without its iNES or 512-byte copier header; a hash's type is told by its length (8 CRC32, 32 MD5, 40 SHA-1, 64 SHA-256). | `--sources TOSEC,NoIntros,...`, `--fields Platform,Metadata,...`, `--id IGDB` (print only that ID), `--description` (only the game's AI-written description, in Markdown), `--type file\|crc\|md5\|sha1\|sha256`, `--json` |
 | `thumb FILE\|HASH` | Save the ROM's thumbnail (usually box art) as `ROM-NAME.jpg`, or `GAME-NAME.jpg` for a hash, in the current folder. Tell the user where it went. | `--source thegamesdb` with `--image boxart\|fanart\|screenshot\|clearlogo\|banner\|titlescreen`, `--target DIR` (folder for the default name, created if needed), `--output PATH\|-`, `--force` (replace), `--type` |
-| `platforms [NAME]` | Platforms in the database, or those whose name contains `NAME` (fetches them all, then caches them for a day) | `--page`, `--take`, `--refresh` (with `NAME`, skip the cache), `--json` |
+| `platforms [NAME]` | Platforms in the database, or those whose name contains `NAME`, ignoring case (fetches them all, then caches them for a day). Names are spelled out, so search for words, not abbreviations: `"super nintendo"`, not `snes`. | `--page`, `--take`, `--refresh` (with `NAME`, skip the cache), `--json` |
 | `status` | Check the server is up | |
 | `config show` | Settings in effect (API key masked) | |
 | `api METHOD PATH` | Any [API](https://hasheous.org/swagger/index.html) endpoint, relative to `/api/v1` | `--data JSON\|@FILE\|-` |
@@ -43,6 +62,7 @@ From `hasheous lookup ... --json`:
 - `.name`, `.platform.name`, `.publisher.name`: the game, its platform, and publisher.
 - `.signature.rom`: the matched ROM's `name`, `size`, `crc`, `md5`, `sha1`, and `signatureSource` (the DAT it came from, such as TOSEC).
 - `.metadata[]`: IDs in other databases. Keep entries with `.status == "Mapped"`; `.source` is the database (IGDB, TheGamesDb, RetroAchievements, ...), `.id` its ID, and `.link` its page.
+- `.attributes[]`: extra details, by `.attributeName`. `AIDescription` has the game's description in `.value` (Markdown, written by AI), and `Logo` has the thumbnail's API path in `.link` (`thumb` downloads it). Leaving `Attributes` out of `--fields` drops them.
 
 ## Install hasheous
 
