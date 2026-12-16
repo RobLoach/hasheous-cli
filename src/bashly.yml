@@ -74,18 +74,35 @@ commands:
     completions:
       options: [files]
   flags:
+  - long: --type
+    arg: type
+    help: "What TARGET is, instead of telling by its length (default: a file if one exists)"
+    allowed: [file, crc, md5, sha1, sha256]
   - long: --sources
     short: -s
     arg: list
     help: Only match signatures from these comma-separated sources, e.g. TOSEC,NoIntros
+  - long: --fields
+    short: -f
+    arg: list
+    help: "Only return these comma-separated fields: All, Platform, Publisher, Signatures, Metadata, Attributes"
+    validate: fields
+  - long: --id
+    short: -i
+    arg: source
+    help: Print only the ROM's ID in this metadata source, e.g. IGDB or TheGamesDb
+    conflicts: [--json]
   - long: --json
     short: -j
     help: Print JSON instead of a summary
+    conflicts: [--id]
   examples:
   - hasheous lookup "Jumpman Junior (1983)(Epyx).bin"
   - hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9
   - hasheous lookup 6e89d59c --sources TOSEC
-  - hasheous lookup game.bin --json | jq .metadata
+  - hasheous lookup game.bin --id IGDB
+  - hasheous lookup game.bin --fields Platform,Metadata --json
+  - hasheous lookup deadbeef --type crc
 
 - name: platforms
   help: List the platforms Hasheous knows about

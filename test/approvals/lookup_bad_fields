@@ -1,0 +1,2 @@
+validation error in --fields, -f LIST:
+must be a comma-separated list of All, Platform, Publisher, Signatures, Metadata, or Attributes

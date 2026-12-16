@@ -104,12 +104,27 @@ hasheous_lookup_usage() {
 
     printf "%s\n" "Options:"
 
+    printf "  %s\n" "--type TYPE"
+    printf "    What TARGET is, instead of telling by its length (default: a file if one\n    exists)\n"
+    printf "    %s\n" "Allowed: file, crc, md5, sha1, sha256"
+    echo
+
     printf "  %s\n" "--sources, -s LIST"
     printf "    Only match signatures from these comma-separated sources, e.g.\n    TOSEC,NoIntros\n"
     echo
 
+    printf "  %s\n" "--fields, -f LIST"
+    printf "    Only return these comma-separated fields: All, Platform, Publisher,\n    Signatures, Metadata, Attributes\n"
+    echo
+
+    printf "  %s\n" "--id, -i SOURCE"
+    printf "    Print only the ROM's ID in this metadata source, e.g. IGDB or TheGamesDb\n"
+    printf "    %s\n" "Conflicts: --json"
+    echo
+
     printf "  %s\n" "--json, -j"
     printf "    Print JSON instead of a summary\n"
+    printf "    %s\n" "Conflicts: --id"
     echo
 
     printf "  %s\n" "--help, -h"
@@ -126,7 +141,9 @@ hasheous_lookup_usage() {
     printf "  hasheous lookup \"Jumpman Junior (1983)(Epyx).bin\"\n"
     printf "  hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9\n"
     printf "  hasheous lookup 6e89d59c --sources TOSEC\n"
-    printf "  hasheous lookup game.bin --json | jq .metadata\n"
+    printf "  hasheous lookup game.bin --id IGDB\n"
+    printf "  hasheous lookup game.bin --fields Platform,Metadata --json\n"
+    printf "  hasheous lookup deadbeef --type crc\n"
     echo
 
   fi
@@ -718,11 +735,21 @@ hasheous_query() {
 }
 
 hasheous_lookup() {
-  local json
+  local json query id
 
   # Return on failure explicitly: hasheous_lookup_zip runs this where set -e
   # doesn't apply.
-  json=$(hasheous_api POST "/Lookup/ByHash$(hasheous_query returnSources "${args[--sources]:-}")" "$1") || return
+  query=$(hasheous_query returnSources "${args[--sources]:-}" returnFields "${args[--fields]:-}")
+  json=$(hasheous_api POST "/Lookup/ByHash$query" "$1") || return
+
+  if [[ -n ${args[--id]:-} ]]; then
+    id=$(jq -r --arg source "${args[--id],,}" "$(hasheous_jq_defs) first(mapped[] | select(.source | ascii_downcase == \$source) | .id) // empty" <<<"$json")
+    if [[ -z $id ]]; then
+      hasheous_fail 5 "no ${args[--id]} ID for $(jq -r '.name // "this ROM"' <<<"$json")"
+    fi
+    echo "$id"
+    return
+  fi
 
   if [[ -n ${args[--json]:-} ]]; then
     jq . <<<"$json"
@@ -840,6 +867,22 @@ def page_footer:
 JQ
 }
 
+validate_fields() {
+  local field fields
+
+  IFS=, read -r -a fields <<<"$1"
+  for field in "${fields[@]}"; do
+    field=${field// /}
+    case ${field,,} in
+      all | platform | publisher | signatures | metadata | attributes) ;;
+      *)
+        echo "must be a comma-separated list of All, Platform, Publisher, Signatures, Metadata, or Attributes"
+        return
+        ;;
+    esac
+  done
+}
+
 validate_http_client() {
   if [[ -z $1 ]]; then
     return
@@ -888,20 +931,33 @@ yaml_load() {
 hasheous_lookup_command() {
 
   target=${args[target]}
+  type=${args[--type]:-}
 
-  if [[ -f $target ]]; then
+  if [[ -z $type ]]; then
+    if [[ -f $target ]]; then
+      type="file"
+    elif [[ -e $target ]]; then
+      hasheous_fail 2 "not a file: $target"
+    elif [[ $target =~ ^[[:xdigit:]]+$ ]] && type=$(hasheous_hash_type "$target"); then
+      :
+    else
+      hasheous_fail 2 "file not found, and not a CRC32, MD5, SHA-1, or SHA-256 hash: $target"
+    fi
+  fi
+
+  if [[ $type == file ]]; then
+    [[ -f $target ]] || hasheous_fail 2 "file not found: $target"
     [[ -r $target ]] || hasheous_fail 2 "cannot read file: $target"
     if [[ ${target,,} == *.zip ]] && command -v unzip >/dev/null 2>&1; then
       hasheous_lookup_zip "$target"
     else
       hasheous_lookup "$(hasheous_file_hashes "$target")"
     fi
-  elif [[ $target =~ ^[[:xdigit:]]+$ ]] && type=$(hasheous_hash_type "$target"); then
-    hasheous_lookup "$(jq -cn --arg type "$type" --arg hash "${target,,}" '{($type): $hash}')"
-  elif [[ -e $target ]]; then
-    hasheous_fail 2 "not a file: $target"
   else
-    hasheous_fail 2 "file not found, and not a CRC32, MD5, SHA-1, or SHA-256 hash: $target"
+    if [[ ! $target =~ ^[[:xdigit:]]+$ || $(hasheous_hash_type "$target") != "$type" ]]; then
+      hasheous_fail 2 "not a valid $type hash: $target"
+    fi
+    hasheous_lookup "$(jq -cn --arg type "$type" --arg hash "${target,,}" '{($type): $hash}')"
   fi
 
 }
@@ -1266,6 +1322,18 @@ hasheous_lookup_parse_requirements() {
     key="$1"
     case "$key" in
 
+      --type)
+
+        if [[ -n ${2+x} ]]; then
+          args['--type']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--type requires an argument: --type TYPE" >&2
+          exit 1
+        fi
+        ;;
+
       --sources | -s)
 
         if [[ -n ${2+x} ]]; then
@@ -1278,7 +1346,41 @@ hasheous_lookup_parse_requirements() {
         fi
         ;;
 
+      --fields | -f)
+
+        if [[ -n ${2+x} ]]; then
+          args['--fields']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--fields requires an argument: --fields, -f LIST" >&2
+          exit 1
+        fi
+        ;;
+
+      --id | -i)
+
+        if [[ -n "${args['--json']:-}" ]]; then
+          printf "conflicting options: %s cannot be used with %s\n" "$key" "--json" >&2
+          exit 1
+        fi
+
+        if [[ -n ${2+x} ]]; then
+          args['--id']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--id requires an argument: --id, -i SOURCE" >&2
+          exit 1
+        fi
+        ;;
+
       --json | -j)
+
+        if [[ -n "${args['--id']:-}" ]]; then
+          printf "conflicting options: %s cannot be used with %s\n" "$key" "--id" >&2
+          exit 1
+        fi
 
         args['--json']=1
         shift
@@ -1324,6 +1426,19 @@ hasheous_lookup_parse_requirements() {
   if [[ -z ${args['target']+x} ]]; then
     printf "missing required argument: TARGET\nusage: hasheous lookup TARGET [OPTIONS]\n" >&2
 
+    exit 1
+  fi
+
+  if [[ -v args['--fields'] ]]; then
+    validation_output="$(validate_fields "${args['--fields']:-}")"
+    if [[ -n "${validation_output}" ]]; then
+      printf "validation error in %s:\n%s\n" "--fields, -f LIST" "$validation_output" >&2
+      exit 1
+    fi
+  fi
+
+  if [[ ${args['--type']:-} ]] && [[ ! ${args['--type']:-} =~ ^(file|crc|md5|sha1|sha256)$ ]]; then
+    printf "%s\n" "--type must be one of: file, crc, md5, sha1, sha256" >&2
     exit 1
   fi
 
@@ -2181,6 +2296,24 @@ hasheous_lookup_completion() {
         completion_blocked_flags["--help"]=1
         shift
         ;;
+      --type)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "file"
+            "crc"
+            "md5"
+            "sha1"
+            "sha256"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--type"]=1
+
+        ;;
       --sources | -s)
         shift
         if [[ $# -eq 0 ]]; then
@@ -2191,8 +2324,30 @@ hasheous_lookup_completion() {
         completion_blocked_flags["--sources"]=1
 
         ;;
+      --fields | -f)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--fields"]=1
+
+        ;;
+      --id | -i)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--id"]=1
+        completion_blocked_flags["--json"]=1
+
+        ;;
       --json | -j)
         completion_blocked_flags["--json"]=1
+        completion_blocked_flags["--id"]=1
 
         shift
         ;;
@@ -2209,7 +2364,10 @@ hasheous_lookup_completion() {
 
   if [[ $completion_current == -* ]]; then
     completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --type "$completion_current" --type
     completion_flag_candidates --sources "$completion_current" --sources -s
+    completion_flag_candidates --fields "$completion_current" --fields -f
+    completion_flag_candidates --id "$completion_current" --id -i
     completion_flag_candidates --json "$completion_current" --json -j
   fi
 
