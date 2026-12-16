@@ -4,17 +4,49 @@
 ## Usage: hasheous_api METHOD PATH [JSON_BODY]
 hasheous_api() {
   hasheous_request "$@"
+  hasheous_check_status
 
+  if [[ -z $hasheous_body ]]; then
+    return
+  fi
+  if ! jq empty <<<"$hasheous_body" 2>/dev/null; then
+    hasheous_die "$hasheous_url did not answer with JSON. Check that the URL points at Hasheous itself, not a login page or another service."
+  fi
+  printf '%s\n' "$hasheous_body"
+}
+
+## Download PATH from the Hasheous API into FILE, or to stdout when FILE is
+## -. Exits with an error like hasheous_api's when the download fails, and
+## leaves FILE alone.
+## Usage: hasheous_download PATH FILE
+hasheous_download() {
+  local path=$1 file=$2
+  local tmp
+
+  tmp=$(mktemp -d)
+  # shellcheck disable=SC2064 # expand $tmp now; it is local to this function
+  trap "rm -rf '$tmp'" EXIT
+  hasheous_fetch GET "$hasheous_url/api/v1$path" "$tmp"
+
+  hasheous_body=""
+  if [[ $hasheous_status != 2?? && -f $tmp/body ]]; then
+    hasheous_body=$(<"$tmp/body")
+  fi
+  hasheous_check_status
+
+  if [[ $file == - ]]; then
+    cat "$tmp/body"
+  else
+    mv "$tmp/body" "$file"
+  fi
+  rm -rf "$tmp"
+  trap - EXIT
+}
+
+## Exit with an error unless hasheous_status is a 2xx status.
+hasheous_check_status() {
   case $hasheous_status in
-    2??)
-      if [[ -z $hasheous_body ]]; then
-        return
-      fi
-      if ! jq empty <<<"$hasheous_body" 2>/dev/null; then
-        hasheous_die "$hasheous_url did not answer with JSON. Check that the URL points at Hasheous itself, not a login page or another service."
-      fi
-      printf '%s\n' "$hasheous_body"
-      ;;
+    2??) ;;
     000) hasheous_fail 6 "$(hasheous_connect_error)" ;;
     401 | 403) hasheous_fail 4 "$(hasheous_http_error)" ;;
     404) hasheous_fail 5 "$(hasheous_http_error)" ;;
@@ -37,11 +69,7 @@ hasheous_request() {
     printf '%s' "$body" >"$tmp/request"
   fi
 
-  if [[ $hasheous_http_client == wget ]]; then
-    hasheous_request_wget "$method" "$hasheous_url/api/v1$path" "$tmp"
-  else
-    hasheous_request_curl "$method" "$hasheous_url/api/v1$path" "$tmp"
-  fi
+  hasheous_fetch "$method" "$hasheous_url/api/v1$path" "$tmp"
 
   hasheous_body=""
   if [[ -f $tmp/body ]]; then
@@ -49,6 +77,17 @@ hasheous_request() {
   fi
   rm -rf "$tmp"
   trap - EXIT
+}
+
+## Send a request with curl or wget, saving the response in TMP/body and
+## sending TMP/request as the body when it exists.
+## Usage: hasheous_fetch METHOD URL TMP
+hasheous_fetch() {
+  if [[ $hasheous_http_client == wget ]]; then
+    hasheous_request_wget "$@"
+  else
+    hasheous_request_curl "$@"
+  fi
 }
 
 ## The API key and request body are passed through files rather than the

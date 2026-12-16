@@ -1,0 +1,20 @@
+{
+  "id": 13633,
+  "name": "Jumpman Junior",
+  "attributes": [
+    {
+      "attributeType": "ImageAttribution",
+      "attributeName": "LogoAttribution",
+      "attributeRelationType": "None",
+      "value": "IGDB"
+    },
+    {
+      "link": "/api/v1/images/4425D4FFCCA5D3221A87F18E10A31A69DF97726A",
+      "id": 738895,
+      "attributeType": "ImageId",
+      "attributeName": "Logo",
+      "attributeRelationType": "None",
+      "value": "4425D4FFCCA5D3221A87F18E10A31A69DF97726A"
+    }
+  ]
+}

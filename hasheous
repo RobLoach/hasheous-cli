@@ -22,6 +22,7 @@ hasheous_usage() {
 
   printf "%s\n" "Browse Commands:"
   printf "  %s   Identify a ROM by its file or hash\n" "lookup     "
+  printf "  %s   Download a ROM's thumbnail image\n" "thumb      "
   printf "  %s   List the platforms Hasheous knows about\n" "platforms  "
   printf "  %s   Check that the Hasheous server is up\n" "status     "
   echo
@@ -144,6 +145,57 @@ hasheous_lookup_usage() {
     printf "  hasheous lookup game.bin --id IGDB\n"
     printf "  hasheous lookup game.bin --fields Platform,Metadata --json\n"
     printf "  hasheous lookup deadbeef --type crc\n"
+    echo
+
+  fi
+}
+
+hasheous_thumb_usage() {
+  printf "hasheous thumb - Download a ROM's thumbnail image\n\n"
+
+  printf "%s\n" "Usage:"
+  printf "  hasheous thumb ROM [OPTIONS]\n"
+  printf "  hasheous thumb --help | -h\n"
+  echo
+
+  if [[ -n "$long_usage" ]]; then
+
+    printf "%s\n" "Options:"
+
+    printf "  %s\n" "--output, -o PATH"
+    printf "    File to save the image to, or - for stdout (default: the ROM's file name, or\n    else the game's name, with the image's extension)\n"
+    printf "    %s\n" "Conflicts: --target"
+    echo
+
+    printf "  %s\n" "--target, -t DIR"
+    printf "    Folder to save the image to, under its default name. Created if needed.\n    (default: the current folder)\n"
+    printf "    %s\n" "Conflicts: --output"
+    echo
+
+    printf "  %s\n" "--force, -f"
+    printf "    Replace the output file if it exists\n"
+    echo
+
+    printf "  %s\n" "--type TYPE"
+    printf "    What ROM is, instead of telling by its length (default: a file if one\n    exists)\n"
+    printf "    %s\n" "Allowed: file, crc, md5, sha1, sha256"
+    echo
+
+    printf "  %s\n" "--help, -h"
+    printf "    Show this help\n"
+    echo
+
+    printf "%s\n" "Arguments:"
+
+    printf "  %s\n" "ROM"
+    printf "    A ROM file to hash, or a CRC32, MD5, SHA-1, or SHA-256 hash. A .zip must\n    hold one file.\n"
+    echo
+
+    printf "%s\n" "Examples:"
+    printf "  hasheous thumb \"Super Mario World (USA).sfc\"\n"
+    printf "  hasheous thumb \"Super Mario World (USA).sfc\" --target thumbnails\n"
+    printf "  hasheous thumb b19ed489 --output smw.jpg\n"
+    printf "  hasheous thumb b19ed489 -o - | kitty +kitten icat\n"
     echo
 
   fi
@@ -615,19 +667,58 @@ hasheous_zip_entry_hashes() {
   hasheous_hashes_json "$(unzip -p "$1" "$pattern" | hasheous_md5)" "$(unzip -p "$1" "$pattern" | hasheous_sha1)" "$3"
 }
 
+hasheous_image_extension() {
+  local magic
+
+  magic=$(od -An -tx1 -N12 "$1" | tr -d ' \n')
+  case $magic in
+    89504e47*) echo png ;;
+    474946*) echo gif ;;
+    52494646????????57454250) echo webp ;;
+    *) echo jpg ;;
+  esac
+}
+
 hasheous_api() {
   hasheous_request "$@"
+  hasheous_check_status
 
+  if [[ -z $hasheous_body ]]; then
+    return
+  fi
+  if ! jq empty <<<"$hasheous_body" 2>/dev/null; then
+    hasheous_die "$hasheous_url did not answer with JSON. Check that the URL points at Hasheous itself, not a login page or another service."
+  fi
+  printf '%s\n' "$hasheous_body"
+}
+
+hasheous_download() {
+  local path=$1 file=$2
+  local tmp
+
+  tmp=$(mktemp -d)
+  # shellcheck disable=SC2064 # expand $tmp now; it is local to this function
+  trap "rm -rf '$tmp'" EXIT
+  hasheous_fetch GET "$hasheous_url/api/v1$path" "$tmp"
+
+  hasheous_body=""
+  if [[ $hasheous_status != 2?? && -f $tmp/body ]]; then
+    hasheous_body=$(<"$tmp/body")
+  fi
+  hasheous_check_status
+
+  if [[ $file == - ]]; then
+    cat "$tmp/body"
+  else
+    mv "$tmp/body" "$file"
+  fi
+  rm -rf "$tmp"
+  trap - EXIT
+}
+
+hasheous_check_status() {
   case $hasheous_status in
-    2??)
-      if [[ -z $hasheous_body ]]; then
-        return
-      fi
-      if ! jq empty <<<"$hasheous_body" 2>/dev/null; then
-        hasheous_die "$hasheous_url did not answer with JSON. Check that the URL points at Hasheous itself, not a login page or another service."
-      fi
-      printf '%s\n' "$hasheous_body"
-      ;;
+    2??) ;;
     000) hasheous_fail 6 "$(hasheous_connect_error)" ;;
     401 | 403) hasheous_fail 4 "$(hasheous_http_error)" ;;
     404) hasheous_fail 5 "$(hasheous_http_error)" ;;
@@ -646,11 +737,7 @@ hasheous_request() {
     printf '%s' "$body" >"$tmp/request"
   fi
 
-  if [[ $hasheous_http_client == wget ]]; then
-    hasheous_request_wget "$method" "$hasheous_url/api/v1$path" "$tmp"
-  else
-    hasheous_request_curl "$method" "$hasheous_url/api/v1$path" "$tmp"
-  fi
+  hasheous_fetch "$method" "$hasheous_url/api/v1$path" "$tmp"
 
   hasheous_body=""
   if [[ -f $tmp/body ]]; then
@@ -658,6 +745,14 @@ hasheous_request() {
   fi
   rm -rf "$tmp"
   trap - EXIT
+}
+
+hasheous_fetch() {
+  if [[ $hasheous_http_client == wget ]]; then
+    hasheous_request_wget "$@"
+  else
+    hasheous_request_curl "$@"
+  fi
 }
 
 hasheous_request_curl() {
@@ -891,6 +986,50 @@ hasheous_platforms_all() {
   printf '%s\n' "$platforms"
 }
 
+hasheous_target_type() {
+  local target=$1 type=${args[--type]:-}
+
+  if [[ -z $type ]]; then
+    if [[ -f $target ]]; then
+      type="file"
+    elif [[ -e $target ]]; then
+      hasheous_fail 2 "not a file: $target"
+    elif [[ $target =~ ^[[:xdigit:]]+$ ]] && type=$(hasheous_hash_type "$target"); then
+      :
+    else
+      hasheous_fail 2 "file not found, and not a CRC32, MD5, SHA-1, or SHA-256 hash: $target"
+    fi
+  fi
+
+  if [[ $type == file ]]; then
+    [[ -f $target ]] || hasheous_fail 2 "file not found: $target"
+    [[ -r $target ]] || hasheous_fail 2 "cannot read file: $target"
+    if [[ ${target,,} == *.zip ]] && command -v unzip >/dev/null 2>&1; then
+      type="zip"
+    fi
+  elif [[ ! $target =~ ^[[:xdigit:]]+$ || $(hasheous_hash_type "$target") != "$type" ]]; then
+    hasheous_fail 2 "not a valid $type hash: $target"
+  fi
+
+  echo "$type"
+}
+
+hasheous_target_body() {
+  local entries=()
+
+  case $2 in
+    file) hasheous_file_hashes "$1" ;;
+    zip)
+      mapfile -t entries < <(hasheous_zip_entries "$1")
+      if ((${#entries[@]} != 1)); then
+        hasheous_fail 2 "$1 holds ${#entries[@]} files; extract the one you want"
+      fi
+      hasheous_zip_entry_hashes "$1" "${entries[0]#*$'\t'}" "${entries[0]%%$'\t'*}"
+      ;;
+    *) jq -cn --arg type "$2" --arg hash "${1,,}" '{($type): $hash}' ;;
+  esac
+}
+
 validate_fields() {
   local field fields
 
@@ -955,34 +1094,71 @@ yaml_load() {
 hasheous_lookup_command() {
 
   target=${args[target]}
-  type=${args[--type]:-}
+  type=$(hasheous_target_type "$target")
 
-  if [[ -z $type ]]; then
-    if [[ -f $target ]]; then
-      type="file"
-    elif [[ -e $target ]]; then
-      hasheous_fail 2 "not a file: $target"
-    elif [[ $target =~ ^[[:xdigit:]]+$ ]] && type=$(hasheous_hash_type "$target"); then
-      :
-    else
-      hasheous_fail 2 "file not found, and not a CRC32, MD5, SHA-1, or SHA-256 hash: $target"
-    fi
-  fi
-
-  if [[ $type == file ]]; then
-    [[ -f $target ]] || hasheous_fail 2 "file not found: $target"
-    [[ -r $target ]] || hasheous_fail 2 "cannot read file: $target"
-    if [[ ${target,,} == *.zip ]] && command -v unzip >/dev/null 2>&1; then
-      hasheous_lookup_zip "$target"
-    else
-      hasheous_lookup "$(hasheous_file_hashes "$target")"
-    fi
+  if [[ $type == zip ]]; then
+    hasheous_lookup_zip "$target"
   else
-    if [[ ! $target =~ ^[[:xdigit:]]+$ || $(hasheous_hash_type "$target") != "$type" ]]; then
-      hasheous_fail 2 "not a valid $type hash: $target"
-    fi
-    hasheous_lookup "$(jq -cn --arg type "$type" --arg hash "${target,,}" '{($type): $hash}')"
+    hasheous_lookup "$(hasheous_target_body "$target" "$type")"
   fi
+
+}
+
+hasheous_thumb_command() {
+
+  target=${args[rom]}
+  output=${args[--output]:-}
+  dir=${args[--target]:-}
+  type=$(hasheous_target_type "$target")
+
+  if [[ -n $dir && -e $dir && ! -d $dir ]]; then
+    hasheous_fail 2 "not a folder: $dir"
+  fi
+
+  json=$(hasheous_api POST "/Lookup/ByHash$(hasheous_query returnFields Attributes)" "$(hasheous_target_body "$target" "$type")")
+  name=$(jq -r '.name // "thumbnail"' <<<"$json")
+  link=$(jq -r 'first(.attributes[]? | select(.attributeType == "ImageId" and .link != null) | .link) // empty' <<<"$json")
+  if [[ -z $link ]]; then
+    hasheous_fail 5 "no thumbnail for $name"
+  fi
+
+  if [[ -n $output ]]; then
+    if [[ $output != - && -e $output && -z ${args[--force]:-} ]]; then
+      hasheous_fail 2 "$output already exists; add --force to replace it"
+    fi
+    hasheous_download "${link#/api/v1}" "$output"
+    if [[ $output != - ]]; then
+      echo "Saved the thumbnail for $name to $output"
+    fi
+    return
+  fi
+
+  # Without --output, name the file after the ROM, or the game for a hash, and
+  # give it the extension the image's contents call for. --target sets the
+  # folder it goes in.
+  if [[ $type == file || $type == zip ]]; then
+    base=${target##*/}
+    base=${base%.*}
+  else
+    base=${name//\//-}
+  fi
+
+  tmp=$(mktemp)
+  hasheous_download "${link#/api/v1}" "$tmp"
+  output=$base.$(hasheous_image_extension "$tmp")
+  if [[ -n $dir ]]; then
+    if ! mkdir -p "$dir"; then
+      rm -f "$tmp"
+      hasheous_fail 2 "cannot create folder: $dir"
+    fi
+    output=${dir%/}/$output
+  fi
+  if [[ -e $output && -z ${args[--force]:-} ]]; then
+    rm -f "$tmp"
+    hasheous_fail 2 "$output already exists; add --force to replace it"
+  fi
+  mv "$tmp" "$output"
+  echo "Saved the thumbnail for $name to $output"
 
 }
 
@@ -1249,6 +1425,13 @@ parse_requirements() {
       shift $#
       ;;
 
+    thumb)
+      action="thumb"
+      shift
+      hasheous_thumb_parse_requirements "$@"
+      shift $#
+      ;;
+
     platforms)
       action="platforms"
       shift
@@ -1475,6 +1658,133 @@ hasheous_lookup_parse_requirements() {
       printf "validation error in %s:\n%s\n" "--fields, -f LIST" "$validation_output" >&2
       exit 1
     fi
+  fi
+
+  if [[ ${args['--type']:-} ]] && [[ ! ${args['--type']:-} =~ ^(file|crc|md5|sha1|sha256)$ ]]; then
+    printf "%s\n" "--type must be one of: file, crc, md5, sha1, sha256" >&2
+    exit 1
+  fi
+
+}
+
+hasheous_thumb_parse_requirements() {
+  local key
+
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        hasheous_thumb_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  action="thumb"
+
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+
+      --output | -o)
+
+        if [[ -n "${args['--target']:-}" ]]; then
+          printf "conflicting options: %s cannot be used with %s\n" "$key" "--target" >&2
+          exit 1
+        fi
+
+        if [[ -n ${2+x} ]]; then
+          args['--output']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--output requires an argument: --output, -o PATH" >&2
+          exit 1
+        fi
+        ;;
+
+      --target | -t)
+
+        if [[ -n "${args['--output']:-}" ]]; then
+          printf "conflicting options: %s cannot be used with %s\n" "$key" "--output" >&2
+          exit 1
+        fi
+
+        if [[ -n ${2+x} ]]; then
+          args['--target']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--target requires an argument: --target, -t DIR" >&2
+          exit 1
+        fi
+        ;;
+
+      --force | -f)
+
+        args['--force']=1
+        shift
+        ;;
+
+      --type)
+
+        if [[ -n ${2+x} ]]; then
+          args['--type']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--type requires an argument: --type TYPE" >&2
+          exit 1
+        fi
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+
+          if [[ -z ${args['rom']+x} ]]; then
+            args['rom']=$1
+            shift
+          else
+            printf "invalid argument: %s\n" "$key" >&2
+            exit 1
+          fi
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\nRun 'hasheous COMMAND --help' for its options. Global options (--url, --api-key, --config) go before the command.\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+
+        if [[ -z ${args['rom']+x} ]]; then
+          args['rom']=$1
+          shift
+        else
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+        fi
+
+        ;;
+
+    esac
+  done
+
+  if [[ -z ${args['rom']+x} ]]; then
+    printf "missing required argument: ROM\nusage: hasheous thumb ROM [OPTIONS]\n" >&2
+
+    exit 1
   fi
 
   if [[ ${args['--type']:-} ]] && [[ ! ${args['--type']:-} =~ ^(file|crc|md5|sha1|sha256)$ ]]; then
@@ -2254,6 +2564,11 @@ hasheous_completion() {
         hasheous_lookup_completion "$completion_current" "$@"
         return
         ;;
+      thumb)
+        shift
+        hasheous_thumb_completion "$completion_current" "$@"
+        return
+        ;;
       platforms)
         shift
         hasheous_platforms_completion "$completion_current" "$@"
@@ -2323,7 +2638,7 @@ hasheous_completion() {
         ;;
     esac
   done
-  completion_candidates "$completion_current" lookup platforms status api config completions
+  completion_candidates "$completion_current" lookup thumb platforms status api config completions
 
   if [[ $completion_current == -* ]]; then
     completion_flag_candidates --help "$completion_current" --help -h
@@ -2419,6 +2734,93 @@ hasheous_lookup_completion() {
     completion_flag_candidates --fields "$completion_current" --fields -f
     completion_flag_candidates --id "$completion_current" --id -i
     completion_flag_candidates --json "$completion_current" --json -j
+  fi
+
+  if [[ $completion_current != -* ]]; then
+    case "$completion_arg_index" in
+      0)
+        completion_add_options files
+        ;;
+    esac
+  fi
+
+}
+
+hasheous_thumb_completion() {
+  local completion_current="$1"
+  local completion_arg_index=0
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --output | -o)
+        shift
+        if [[ $# -eq 0 ]]; then
+          completion_add_options files
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--output"]=1
+        completion_blocked_flags["--target"]=1
+
+        ;;
+      --target | -t)
+        shift
+        if [[ $# -eq 0 ]]; then
+          completion_add_options directories
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--target"]=1
+        completion_blocked_flags["--output"]=1
+
+        ;;
+      --force | -f)
+        completion_blocked_flags["--force"]=1
+
+        shift
+        ;;
+      --type)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "file"
+            "crc"
+            "md5"
+            "sha1"
+            "sha256"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--type"]=1
+
+        ;;
+      *)
+        if [[ $completion_arg_index -ge 1 ]]; then
+          return
+        fi
+        completion_arg_index=$((completion_arg_index + 1))
+        shift
+
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --output "$completion_current" --output -o
+    completion_flag_candidates --target "$completion_current" --target -t
+    completion_flag_candidates --force "$completion_current" --force -f
+    completion_flag_candidates --type "$completion_current" --type
   fi
 
   if [[ $completion_current != -* ]]; then
@@ -2732,6 +3134,7 @@ run() {
 
   case "$action" in
     "lookup") hasheous_lookup_command ;;
+    "thumb") hasheous_thumb_command ;;
     "platforms") hasheous_platforms_command ;;
     "status") hasheous_status_command ;;
     "api") hasheous_api_command ;;

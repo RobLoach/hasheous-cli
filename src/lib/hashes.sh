@@ -98,3 +98,18 @@ hasheous_zip_entry_hashes() {
   pattern=$(sed 's/[][*?\\]/\\&/g' <<<"$2")
   hasheous_hashes_json "$(unzip -p "$1" "$pattern" | hasheous_md5)" "$(unzip -p "$1" "$pattern" | hasheous_sha1)" "$3"
 }
+
+## Print the usual file extension for the image in FILE, from its first
+## bytes: png, gif, webp, or jpg for anything else.
+## Usage: hasheous_image_extension FILE
+hasheous_image_extension() {
+  local magic
+
+  magic=$(od -An -tx1 -N12 "$1" | tr -d ' \n')
+  case $magic in
+    89504e47*) echo png ;;
+    474946*) echo gif ;;
+    52494646????????57454250) echo webp ;;
+    *) echo jpg ;;
+  esac
+}
