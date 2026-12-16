@@ -118,6 +118,25 @@ describe "lookup"
     hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9 --sources TOSEC,NoIntros >/dev/null || true
     approve "sent" "sent_lookup_sources"
 
+  it "passes --fields along"
+    hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9 --fields Platform,Metadata >/dev/null || true
+    approve "sent" "sent_lookup_fields"
+    approve "hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9 --fields Platforms" "lookup_bad_fields"
+    expect_exit_code 1
+
+  it "prints only the ID in one metadata source"
+    approve "hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9 --id igdb" "lookup_id"
+    approve "hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9 --id Steam" "lookup_id_missing"
+    expect_exit_code 5
+
+  it "takes the hash type from --type"
+    hasheous lookup 5D7550788A4D1B47AD81FBBBF5C615A9 --type md5 >/dev/null || true
+    approve "sent" "sent_lookup_type"
+    approve "hasheous lookup 6e89d59c --type md5" "lookup_type_mismatch"
+    expect_exit_code 2
+    approve "hasheous lookup 6e89d59c --type file" "lookup_type_file"
+    expect_exit_code 2
+
   it "prints JSON"
     approve "hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9 --json | jq -c '{id, name}'" "lookup_json"
 

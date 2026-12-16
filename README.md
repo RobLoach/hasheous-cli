@@ -96,6 +96,9 @@ hasheous lookup 6e89d59c                                   # CRC32
 hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9           # MD5
 hasheous lookup 274ed5c2ea2ddc855f67d4c4e61c9d9b7eb68403   # SHA-1
 hasheous lookup game.bin --sources TOSEC,NoIntros          # only match these DATs
+hasheous lookup game.bin --id IGDB                         # print only the IGDB ID
+hasheous lookup game.bin --fields Platform,Metadata --json # only return these fields
+hasheous lookup deadbeef --type crc                        # a hash, even if a file has that name
 hasheous platforms                                         # platforms Hasheous knows about
 hasheous platforms --take 100 --page 2
 hasheous status                                            # check that the server is up
@@ -119,8 +122,8 @@ echo '{"crc": "6e89d59c"}' | hasheous api POST /Lookup/ByHash --data -
 Commands print aligned tables. Add `--json` (or `-j`) to get JSON, for use with `jq`:
 
 ```bash
-# The IGDB ID of a ROM.
-hasheous lookup game.bin --json | jq -r '.metadata[] | select(.source == "IGDB") | .id'
+# Every metadata ID of a ROM.
+hasheous lookup game.bin --fields Metadata --json | jq -r '.metadata[] | select(.status == "Mapped") | "\(.source) \(.id)"'
 ```
 
 ### Exit codes

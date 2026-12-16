@@ -29,7 +29,7 @@ allowed-tools: Bash(hasheous lookup:*) Bash(hasheous platforms:*) Bash(hasheous 
 
 | Command | Does | Notable options |
 |---|---|---|
-| `lookup FILE\|HASH` | Identify a ROM. A file is hashed with MD5 and SHA-1, plus CRC32 when `crc32` or `gzip` is installed. With `unzip`, a `.zip` has each file inside looked up, under a `==> NAME <==` heading when there are several; a hash's type is told by its length (8 CRC32, 32 MD5, 40 SHA-1, 64 SHA-256). | `--sources TOSEC,NoIntros,...`, `--json` |
+| `lookup FILE\|HASH` | Identify a ROM. A file is hashed with MD5 and SHA-1, plus CRC32 when `crc32` or `gzip` is installed. With `unzip`, a `.zip` has each file inside looked up, under a `==> NAME <==` heading when there are several; a hash's type is told by its length (8 CRC32, 32 MD5, 40 SHA-1, 64 SHA-256). | `--sources TOSEC,NoIntros,...`, `--fields Platform,Metadata,...`, `--id IGDB` (print only that ID), `--type file\|crc\|md5\|sha1\|sha256`, `--json` |
 | `platforms` | Platforms in the database | `--page`, `--take`, `--json` |
 | `status` | Check the server is up | |
 | `config show` | Settings in effect (API key masked) | |

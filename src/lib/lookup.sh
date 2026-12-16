@@ -1,12 +1,23 @@
 ## Look up the hashes in BODY, a JSON object for /Lookup/ByHash, and print
-## what Hasheous knows about them, or the JSON response when --json is set.
+## what Hasheous knows about them, the JSON response when --json is set, or
+## only one metadata ID with --id.
 ## Usage: hasheous_lookup BODY
 hasheous_lookup() {
-  local json
+  local json query id
 
   # Return on failure explicitly: hasheous_lookup_zip runs this where set -e
   # doesn't apply.
-  json=$(hasheous_api POST "/Lookup/ByHash$(hasheous_query returnSources "${args[--sources]:-}")" "$1") || return
+  query=$(hasheous_query returnSources "${args[--sources]:-}" returnFields "${args[--fields]:-}")
+  json=$(hasheous_api POST "/Lookup/ByHash$query" "$1") || return
+
+  if [[ -n ${args[--id]:-} ]]; then
+    id=$(jq -r --arg source "${args[--id],,}" "$(hasheous_jq_defs) first(mapped[] | select(.source | ascii_downcase == \$source) | .id) // empty" <<<"$json")
+    if [[ -z $id ]]; then
+      hasheous_fail 5 "no ${args[--id]} ID for $(jq -r '.name // "this ROM"' <<<"$json")"
+    fi
+    echo "$id"
+    return
+  fi
 
   if [[ -n ${args[--json]:-} ]]; then
     jq . <<<"$json"
