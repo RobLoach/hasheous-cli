@@ -5,6 +5,7 @@
 ##   hasheous_config_file               config file in use, or empty
 ##   hasheous_url                       server URL (default: https://hasheous.org)
 ##   hasheous_api_key                   API key, only needed for submissions
+##   hasheous_client_api_key            client API key, needed for search
 ##   hasheous_timeout                   seconds to wait for each request
 ##   hasheous_http_client               curl or wget
 ##
@@ -17,6 +18,7 @@ hasheous_settings_resolve() {
   hasheous_config_locate
   hasheous_config_url=""
   hasheous_config_api_key=""
+  hasheous_config_client_api_key=""
   hasheous_config_timeout=""
   hasheous_config_http_client=""
   if [[ -f $hasheous_config_file ]] && { [[ -r $hasheous_config_file ]] || [[ ${1:-} != lenient ]]; }; then
@@ -30,6 +32,7 @@ hasheous_settings_resolve() {
   # The first value that isn't empty wins: flag, then environment, then file.
   hasheous_url=${args[--url]:-${HASHEOUS_URL:-$hasheous_config_url}}
   hasheous_api_key=${args[--api-key]:-${HASHEOUS_API_KEY:-$hasheous_config_api_key}}
+  hasheous_client_api_key=${args[--client-api-key]:-${HASHEOUS_CLIENT_API_KEY:-$hasheous_config_client_api_key}}
   hasheous_timeout=${HASHEOUS_TIMEOUT:-${hasheous_config_timeout:-30}}
   hasheous_http_client=${HASHEOUS_HTTP_CLIENT:-${hasheous_config_http_client:-${deps[http_client]##*/}}}
 
@@ -112,7 +115,8 @@ hasheous_config_candidates() {
 }
 
 ## Read the settings from a YAML config file into hasheous_config_url,
-## hasheous_config_api_key, hasheous_config_timeout, and hasheous_config_http_client.
+## hasheous_config_api_key, hasheous_config_client_api_key,
+## hasheous_config_timeout, and hasheous_config_http_client.
 ## Values are assigned as plain strings and never evaluated, so the file
 ## cannot run code. Unknown keys are ignored.
 hasheous_config_read() {
@@ -130,6 +134,7 @@ hasheous_config_read() {
     case $key in
       url) hasheous_config_url=$value ;;
       api_key) hasheous_config_api_key=$value ;;
+      client_api_key) hasheous_config_client_api_key=$value ;;
       timeout) hasheous_config_timeout=$value ;;
       http_client) hasheous_config_http_client=$value ;;
     esac

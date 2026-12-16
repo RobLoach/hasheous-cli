@@ -22,6 +22,7 @@ hasheous_usage() {
 
   printf "%s\n" "Browse Commands:"
   printf "  %s   Identify a ROM by its file or hash\n" "lookup     "
+  printf "  %s   Search TheGamesDB for games by title, through Hasheous, listing their TheGamesDB IDs. Needs a Hasheous client API key.\n" "search     "
   printf "  %s   Download a ROM's thumbnail image\n" "thumb      "
   printf "  %s   List the platforms Hasheous knows about\n" "platforms  "
   printf "  %s   Check that the Hasheous server is up\n" "status     "
@@ -46,6 +47,10 @@ hasheous_usage() {
     printf "    Hasheous API key (overrides HASHEOUS_API_KEY and the config file)\n"
     echo
 
+    printf "  %s\n" "--client-api-key KEY"
+    printf "    Hasheous client API key for a registered app, not a TheGamesDB key\n    (overrides HASHEOUS_CLIENT_API_KEY and the config file)\n"
+    echo
+
     printf "  %s\n" "--config, -c PATH"
     printf "    Config file to read instead of the default locations\n"
     echo
@@ -65,6 +70,10 @@ hasheous_usage() {
 
     printf "  %s\n" "HASHEOUS_API_KEY"
     printf "    Hasheous API key. Lookups don't need one.\n"
+    echo
+
+    printf "  %s\n" "HASHEOUS_CLIENT_API_KEY"
+    printf "    Hasheous client API key, from an app registered on hasheous.org (not a\n    TheGamesDB or IGDB key). Only search needs one.\n"
     echo
 
     printf "  %s\n" "HASHEOUS_CONFIG"
@@ -87,7 +96,7 @@ hasheous_usage() {
     printf "  hasheous status\n"
     echo
 
-    printf "Settings are resolved in this order: flags, environment variables, config file.\nWithout any, hasheous uses https://hasheous.org with no API key.\n\nThe config file is read from the first of these that exists:\n  ~/.config/hasheous/hasheous-cli.yaml\n  ~/.config/hasheous-cli.yaml\n  ~/.hasheous-cli.yaml\nWhen XDG_CONFIG_HOME is set, it replaces ~/.config.\n\nSave settings with \`hasheous config set\`, or write the file yourself:\n  url: https://hasheous.org\n  api_key: YOUR_API_KEY\n  timeout: 30\n  http_client: curl\n"
+    printf "Settings are resolved in this order: flags, environment variables, config file.\nWithout any, hasheous uses https://hasheous.org with no API key.\n\nThe config file is read from the first of these that exists:\n  ~/.config/hasheous/hasheous-cli.yaml\n  ~/.config/hasheous-cli.yaml\n  ~/.hasheous-cli.yaml\nWhen XDG_CONFIG_HOME is set, it replaces ~/.config.\n\nSave settings with \`hasheous config set\`, or write the file yourself:\n  url: https://hasheous.org\n  api_key: YOUR_API_KEY\n  client_api_key: YOUR_CLIENT_API_KEY\n  timeout: 30\n  http_client: curl\n"
     echo
 
   fi
@@ -151,6 +160,49 @@ hasheous_lookup_usage() {
     printf "  hasheous lookup game.bin --description\n"
     printf "  hasheous lookup game.bin --fields Platform,Metadata --json\n"
     printf "  hasheous lookup deadbeef --type crc\n"
+    echo
+
+  fi
+}
+
+hasheous_search_usage() {
+  printf "hasheous search - Search TheGamesDB for games by title, through Hasheous, listing their TheGamesDB IDs. Needs a Hasheous client API key.\n\n"
+
+  printf "%s\n" "Usage:"
+  printf "  hasheous search TITLE [OPTIONS]\n"
+  printf "  hasheous search --help | -h\n"
+  echo
+
+  if [[ -n "$long_usage" ]]; then
+
+    printf "%s\n" "Options:"
+
+    printf "  %s\n" "--platform, -p NAME"
+    printf "    Only games on platforms whose name contains this, e.g. \"super nintendo\"\n"
+    echo
+
+    printf "  %s\n" "--page NUMBER"
+    printf "    Page of results to show\n"
+    printf "    %s\n" "Default: 1"
+    echo
+
+    printf "  %s\n" "--json, -j"
+    printf "    Print JSON instead of a table\n"
+    echo
+
+    printf "  %s\n" "--help, -h"
+    printf "    Show this help\n"
+    echo
+
+    printf "%s\n" "Arguments:"
+
+    printf "  %s\n" "TITLE"
+    printf "    Words in the game's title\n"
+    echo
+
+    printf "%s\n" "Examples:"
+    printf "  hasheous search \"super mario world\"\n"
+    printf "  hasheous search zelda --platform \"super nintendo\"\n"
     echo
 
   fi
@@ -391,7 +443,7 @@ hasheous_config_set_usage() {
 
     printf "  %s\n" "KEY"
     printf "    Setting to save\n"
-    printf "    %s\n" "Allowed: url, api_key, timeout, http_client"
+    printf "    %s\n" "Allowed: url, api_key, client_api_key, timeout, http_client"
     echo
 
     printf "  %s\n" "VALUE"
@@ -401,6 +453,7 @@ hasheous_config_set_usage() {
     printf "%s\n" "Examples:"
     printf "  hasheous config set url https://hasheous.org\n"
     printf "  hasheous config set api_key\n"
+    printf "  hasheous config set client_api_key\n"
     printf "  hasheous config set timeout 60\n"
     printf "  pass show hasheous | hasheous config set api_key\n"
     echo
@@ -474,6 +527,7 @@ hasheous_settings_resolve() {
   hasheous_config_locate
   hasheous_config_url=""
   hasheous_config_api_key=""
+  hasheous_config_client_api_key=""
   hasheous_config_timeout=""
   hasheous_config_http_client=""
   if [[ -f $hasheous_config_file ]] && { [[ -r $hasheous_config_file ]] || [[ ${1:-} != lenient ]]; }; then
@@ -487,6 +541,7 @@ hasheous_settings_resolve() {
   # The first value that isn't empty wins: flag, then environment, then file.
   hasheous_url=${args[--url]:-${HASHEOUS_URL:-$hasheous_config_url}}
   hasheous_api_key=${args[--api-key]:-${HASHEOUS_API_KEY:-$hasheous_config_api_key}}
+  hasheous_client_api_key=${args[--client-api-key]:-${HASHEOUS_CLIENT_API_KEY:-$hasheous_config_client_api_key}}
   hasheous_timeout=${HASHEOUS_TIMEOUT:-${hasheous_config_timeout:-30}}
   hasheous_http_client=${HASHEOUS_HTTP_CLIENT:-${hasheous_config_http_client:-${deps[http_client]##*/}}}
 
@@ -573,6 +628,7 @@ hasheous_config_read() {
     case $key in
       url) hasheous_config_url=$value ;;
       api_key) hasheous_config_api_key=$value ;;
+      client_api_key) hasheous_config_client_api_key=$value ;;
       timeout) hasheous_config_timeout=$value ;;
       http_client) hasheous_config_http_client=$value ;;
     esac
@@ -760,7 +816,7 @@ hasheous_response() {
 
 hasheous_download() {
   local path=$1 file=$2
-  local tmp hasheous_api_key="" hasheous_redirects=5
+  local tmp hasheous_api_key="" hasheous_client_api_key="" hasheous_redirects=5
 
   tmp=$(mktemp -d)
   # shellcheck disable=SC2064 # expand $tmp now; it is local to this function
@@ -833,7 +889,7 @@ hasheous_request_curl() {
     options+=(-H 'Content-Type: application/json' --data-binary "@$tmp/request")
   fi
 
-  printf '%s' "${hasheous_api_key:+X-API-Key: $hasheous_api_key$'\n'}" >"$tmp/headers"
+  printf '%s' "${hasheous_api_key:+X-API-Key: $hasheous_api_key$'\n'}${hasheous_client_api_key:+X-Client-API-Key: $hasheous_client_api_key$'\n'}" >"$tmp/headers"
   hasheous_status=$(curl "${options[@]}" -H "@$tmp/headers" "$url" 2>"$tmp/error") || true
   hasheous_error=$(<"$tmp/error")
   hasheous_error=${hasheous_error#curl: (*) }
@@ -847,7 +903,7 @@ hasheous_request_wget() {
     options+=(--header='Content-Type: application/json' --body-file="$tmp/request")
   fi
 
-  printf '%s' "${hasheous_api_key:+header = X-API-Key: $hasheous_api_key$'\n'}" >"$tmp/wgetrc"
+  printf '%s' "${hasheous_api_key:+header = X-API-Key: $hasheous_api_key$'\n'}${hasheous_client_api_key:+header = X-Client-API-Key: $hasheous_client_api_key$'\n'}" >"$tmp/wgetrc"
   wget --config="$tmp/wgetrc" "${options[@]}" "$url" 2>"$tmp/error" || true
 
   hasheous_status=$(sed -n 's/^ *HTTP\/[0-9.]* \([0-9][0-9][0-9]\).*/\1/p' "$tmp/error" | tail -n 1)
@@ -879,7 +935,7 @@ hasheous_http_error() {
   printf 'HTTP %s%s' "$hasheous_status" "${message:+: $message}"
 
   case $hasheous_status in
-    401 | 403) printf '\nCheck that your API key is correct (hasheous config show).' ;;
+    401 | 403) printf '\nCheck that your API key and client API key are correct (hasheous config show).' ;;
     3??) printf '\nThe server redirected the request. Check the URL, e.g. http vs https.' ;;
   esac
 }
@@ -1187,6 +1243,19 @@ hasheous_thegamesdb_image() {
   echo "/MetadataProxy/TheGamesDB/Images/original/$file"
 }
 
+hasheous_thegamesdb_platforms() {
+  local platforms ids
+
+  platforms=$(hasheous_platforms_all)
+  ids=$(jq -r --arg name "${1,,}" "$(hasheous_jq_defs)"'
+    [.[] | select(.name // "" | ascii_downcase | contains($name)) | mapped[] | select(.source == "TheGamesDb") | .id]
+    | unique | join(",")' <<<"$platforms")
+  if [[ -z $ids ]]; then
+    hasheous_fail 5 "no platform in TheGamesDB matches: $1"
+  fi
+  echo "$ids"
+}
+
 validate_fields() {
   local field fields
 
@@ -1258,6 +1327,29 @@ hasheous_lookup_command() {
   else
     hasheous_lookup "$(hasheous_target_body "$target" "$type")" hasheous_target_headerless "$target" "$type"
   fi
+
+}
+
+hasheous_search_command() {
+
+  if [[ -z $hasheous_client_api_key ]]; then
+    hasheous_fail 3 "search needs a Hasheous client API key, which Hasheous gives to registered apps; a TheGamesDB key won't work. Create one on hasheous.org, under an app's Client API Keys, then run: hasheous config set client_api_key"
+  fi
+
+  platforms=""
+  if [[ -n ${args[--platform]:-} ]]; then
+    platforms=$(hasheous_thegamesdb_platforms "${args[--platform]}")
+  fi
+
+  json=$(hasheous_api GET "/MetadataProxy/TheGamesDB/Games/ByGameName$(hasheous_query name "${args[title]}" filter "$platforms" include platform page "${args[--page]}")")
+  hasheous_table "$json" '
+    if (.data.games | length) > 0 then ["ID", "TITLE", "YEAR", "PLATFORM"] else empty end,
+    (.include.platform.data // {}) as $platforms
+    | (.data.games[]? | [.id, .game_title, (.release_date // "")[0:4], ($platforms[.platform | tostring].name // .platform)])'
+  hasheous_footer "$json" '
+    if (.data.games | length) == 0 then "No results."
+    else "\(.data.games | length) results" + (if .pages.next then ". More with --page \(.pages.current + 1)" else "" end)
+    end'
 
 }
 
@@ -1384,23 +1476,26 @@ hasheous_api_command() {
 
 hasheous_config_show_command() {
 
-  api_key="not set"
-  if [[ -n $hasheous_api_key ]]; then
-    api_key="****"
-    if ((${#hasheous_api_key} > 8)); then
-      api_key="${hasheous_api_key:0:4}...${hasheous_api_key: -4}"
+  mask() {
+    if [[ -z $1 ]]; then
+      echo "not set"
+    elif ((${#1} > 8)); then
+      echo "${1:0:4}...${1: -4}"
+    else
+      echo "****"
     fi
-  fi
+  }
 
   timeout=$hasheous_timeout
   if [[ $timeout =~ ^[0-9]+$ ]]; then
     timeout+=s
   fi
 
-  printf '%-13s %s\n' \
+  printf '%-15s %s\n' \
     "Config file:" "${hasheous_config_file:-none found}" \
     "URL:" "${hasheous_url:-not set}" \
-    "API key:" "$api_key" \
+    "API key:" "$(mask "$hasheous_api_key")" \
+    "Client API key:" "$(mask "$hasheous_client_api_key")" \
     "Timeout:" "$timeout" \
     "HTTP client:" "$hasheous_http_client"
 
@@ -1419,8 +1514,8 @@ hasheous_config_set_command() {
   if [[ -z ${args[value]+set} ]]; then
     if [[ -t 0 ]]; then
       case $key in
-        api_key)
-          read -r -s -p "API key: " value
+        api_key | client_api_key)
+          read -r -s -p "${key//_/ }: " value
           echo >&2
           ;;
         url) read -r -p "Hasheous URL: " value ;;
@@ -1500,6 +1595,18 @@ parse_requirements() {
         fi
         ;;
 
+      --client-api-key)
+
+        if [[ -n ${2+x} ]]; then
+          args['--client-api-key']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--client-api-key requires an argument: --client-api-key KEY" >&2
+          exit 1
+        fi
+        ;;
+
       --config | -c)
 
         if [[ -n ${2+x} ]]; then
@@ -1521,6 +1628,7 @@ parse_requirements() {
 
   env_var_names+=("HASHEOUS_URL")
   env_var_names+=("HASHEOUS_API_KEY")
+  env_var_names+=("HASHEOUS_CLIENT_API_KEY")
   env_var_names+=("HASHEOUS_CONFIG")
   env_var_names+=("HASHEOUS_HTTP_CLIENT")
   env_var_names+=("HASHEOUS_TIMEOUT")
@@ -1584,6 +1692,13 @@ parse_requirements() {
       action="lookup"
       shift
       hasheous_lookup_parse_requirements "$@"
+      shift $#
+      ;;
+
+    search)
+      action="search"
+      shift
+      hasheous_search_parse_requirements "$@"
       shift $#
       ;;
 
@@ -1842,6 +1957,116 @@ hasheous_lookup_parse_requirements() {
   if [[ ${args['--type']:-} ]] && [[ ! ${args['--type']:-} =~ ^(file|crc|md5|sha1|sha256)$ ]]; then
     printf "%s\n" "--type must be one of: file, crc, md5, sha1, sha256" >&2
     exit 1
+  fi
+
+}
+
+hasheous_search_parse_requirements() {
+  local key
+
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        hasheous_search_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  action="search"
+
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+
+      --platform | -p)
+
+        if [[ -n ${2+x} ]]; then
+          args['--platform']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--platform requires an argument: --platform, -p NAME" >&2
+          exit 1
+        fi
+        ;;
+
+      --page)
+
+        if [[ -n ${2+x} ]]; then
+          args['--page']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--page requires an argument: --page NUMBER" >&2
+          exit 1
+        fi
+        ;;
+
+      --json | -j)
+
+        args['--json']=1
+        shift
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+
+          if [[ -z ${args['title']+x} ]]; then
+            args['title']=$1
+            shift
+          else
+            printf "invalid argument: %s\n" "$key" >&2
+            exit 1
+          fi
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\nRun 'hasheous COMMAND --help' for its options. Global options (--url, --api-key, --config) go before the command.\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+
+        if [[ -z ${args['title']+x} ]]; then
+          args['title']=$1
+          shift
+        else
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+        fi
+
+        ;;
+
+    esac
+  done
+
+  if [[ -z ${args['title']+x} ]]; then
+    printf "missing required argument: TITLE\nusage: hasheous search TITLE [OPTIONS]\n" >&2
+
+    exit 1
+  fi
+
+  [[ -n ${args['--page']:-} ]] || args['--page']="1"
+
+  if [[ -v args['--page'] ]]; then
+    validation_output="$(validate_positive_integer "${args['--page']:-}")"
+    if [[ -n "${validation_output}" ]]; then
+      printf "validation error in %s:\n%s\n" "--page NUMBER" "$validation_output" >&2
+      exit 1
+    fi
   fi
 
 }
@@ -2495,8 +2720,8 @@ hasheous_config_set_parse_requirements() {
     exit 1
   fi
 
-  if [[ -n ${args['key']:-} ]] && [[ ! ${args['key']:-} =~ ^(url|api_key|timeout|http_client)$ ]]; then
-    printf "%s\n" "key must be one of: url, api_key, timeout, http_client" >&2
+  if [[ -n ${args['key']:-} ]] && [[ ! ${args['key']:-} =~ ^(url|api_key|client_api_key|timeout|http_client)$ ]]; then
+    printf "%s\n" "key must be one of: url, api_key, client_api_key, timeout, http_client" >&2
     exit 1
   fi
 
@@ -2784,6 +3009,11 @@ hasheous_completion() {
         hasheous_lookup_completion "$completion_current" "$@"
         return
         ;;
+      search)
+        shift
+        hasheous_search_completion "$completion_current" "$@"
+        return
+        ;;
       thumb)
         shift
         hasheous_thumb_completion "$completion_current" "$@"
@@ -2842,6 +3072,16 @@ hasheous_completion() {
         completion_blocked_flags["--api-key"]=1
 
         ;;
+      --client-api-key)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--client-api-key"]=1
+
+        ;;
       --config | -c)
         shift
         if [[ $# -eq 0 ]]; then
@@ -2858,13 +3098,14 @@ hasheous_completion() {
         ;;
     esac
   done
-  completion_candidates "$completion_current" lookup thumb platforms status api config completions
+  completion_candidates "$completion_current" lookup search thumb platforms status api config completions
 
   if [[ $completion_current == -* ]]; then
     completion_flag_candidates --help "$completion_current" --help -h
     completion_flag_candidates --version "$completion_current" --version -v
     completion_flag_candidates --url "$completion_current" --url -u
     completion_flag_candidates --api-key "$completion_current" --api-key -k
+    completion_flag_candidates --client-api-key "$completion_current" --client-api-key
     completion_flag_candidates --config "$completion_current" --config -c
   fi
 
@@ -2972,6 +3213,62 @@ hasheous_lookup_completion() {
         completion_add_options files
         ;;
     esac
+  fi
+
+}
+
+hasheous_search_completion() {
+  local completion_current="$1"
+  local completion_arg_index=0
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --platform | -p)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--platform"]=1
+
+        ;;
+      --page)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--page"]=1
+
+        ;;
+      --json | -j)
+        completion_blocked_flags["--json"]=1
+
+        shift
+        ;;
+      *)
+        if [[ $completion_arg_index -ge 1 ]]; then
+          return
+        fi
+        completion_arg_index=$((completion_arg_index + 1))
+        shift
+
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --platform "$completion_current" --platform -p
+    completion_flag_candidates --page "$completion_current" --page
+    completion_flag_candidates --json "$completion_current" --json -j
   fi
 
 }
@@ -3324,6 +3621,7 @@ hasheous_config_set_completion() {
         local -a completion_values=(
           "url"
           "api_key"
+          "client_api_key"
           "timeout"
           "http_client"
         )
@@ -3406,6 +3704,7 @@ run() {
 
   case "$action" in
     "lookup") hasheous_lookup_command ;;
+    "search") hasheous_search_command ;;
     "thumb") hasheous_thumb_command ;;
     "platforms") hasheous_platforms_command ;;
     "status") hasheous_status_command ;;

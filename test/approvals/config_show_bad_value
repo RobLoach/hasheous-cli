@@ -1,6 +1,7 @@
-Config file:  ~/.config/hasheous/hasheous-cli.yaml
-URL:          https://hasheous.example.com
-API key:      abcd...efgh
-Timeout:      soon
-HTTP client:  curl
+Config file:    ~/.config/hasheous/hasheous-cli.yaml
+URL:            https://hasheous.example.com
+API key:        abcd...efgh
+Client API key: not set
+Timeout:        soon
+HTTP client:    curl
 hasheous: timeout in ~/.config/hasheous/hasheous-cli.yaml: must be a whole number greater than 0

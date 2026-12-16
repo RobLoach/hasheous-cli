@@ -188,6 +188,44 @@ describe "lookup"
     approve "hasheous lookup tmp" "lookup_directory"
     expect_exit_code 2
 
+describe "search"
+  it "needs a client API key"
+    approve "hasheous search 'super mario world'" "search_no_key"
+    expect_exit_code 3
+
+  it "searches TheGamesDB by title, naming the platforms"
+    approve "HASHEOUS_CLIENT_API_KEY=client-key hasheous search 'super mario world'" "search"
+    approve "sent" "sent_search"
+
+  it "filters by the TheGamesDB IDs of the platforms named"
+    HASHEOUS_CLIENT_API_KEY=client-key hasheous search 'super mario world' --platform 'nintendo 6' >/dev/null || true
+    approve "sent" "sent_search_platform"
+    approve "HASHEOUS_CLIENT_API_KEY=client-key hasheous search mario --platform atari" "search_no_platform"
+    expect_exit_code 5
+    rm -rf ~/.cache/hasheous
+
+  it "sends the client API key, but not with image downloads"
+    mkdir -p tmp/fakecurl
+    cat >tmp/fakecurl/curl <<'CURL'
+#!/usr/bin/env bash
+# Saves the headers hasheous sends, and answers 200 with an empty object.
+while (($#)); do
+  case $1 in
+    -H) [[ $2 == @* ]] && cat "${2#@}" >>tmp/curl-headers; shift ;;
+    -o) echo '{}' >"$2"; shift ;;
+  esac
+  shift
+done
+printf 200
+CURL
+    chmod +x tmp/fakecurl/curl
+    : >tmp/curl-headers
+    PATH=$PWD/tmp/fakecurl:$PATH HASHEOUS_HTTP_CLIENT=curl HASHEOUS_API_KEY=user-key HASHEOUS_CLIENT_API_KEY=client-key bash -c 'source ../hasheous; start search mario' >/dev/null
+    approve "cat tmp/curl-headers" "search_headers"
+    : >tmp/curl-headers
+    PATH=$PWD/tmp/fakecurl:$PATH HASHEOUS_HTTP_CLIENT=curl HASHEOUS_API_KEY=user-key HASHEOUS_CLIENT_API_KEY=client-key bash -c 'source ../hasheous; hasheous_download /images/ABC tmp/image' 2>&1
+    approve "cat tmp/curl-headers" "download_headers"
+
 describe "thumb"
   it "saves the thumbnail, named after the game, with the image's extension"
     approve "hasheous thumb 5d7550788a4d1b47ad81fbbbf5c615a9" "thumb"

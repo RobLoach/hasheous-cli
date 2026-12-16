@@ -73,6 +73,7 @@ The configuration can be found in the following paths:
 |---|---|---|---|
 | Server URL | `-u`, `--url` | `HASHEOUS_URL` | `url` (default `https://hasheous.org`) |
 | API key | `-k`, `--api-key` | `HASHEOUS_API_KEY` | `api_key` |
+| Client API key | `--client-api-key` | `HASHEOUS_CLIENT_API_KEY` | `client_api_key` (a Hasheous key for registered apps; only `search` needs it) |
 | Config file | `-c`, `--config` | `HASHEOUS_CONFIG` | |
 | Request timeout | | `HASHEOUS_TIMEOUT` | `timeout` (seconds, default 30) |
 | HTTP client | | `HASHEOUS_HTTP_CLIENT` | `http_client` (`curl` or `wget`) |
@@ -104,6 +105,8 @@ hasheous thumb game.bin                                    # save its thumbnail 
 hasheous thumb b19ed489 -o smw.jpg                         # a hash's thumbnail, to a file you name
 hasheous thumb game.bin -t thumbnails                      # save it in the thumbnails folder
 hasheous thumb game.bin -s thegamesdb -i screenshot        # a screenshot from TheGamesDB
+hasheous search "super mario world"                        # find games by title (needs a client API key)
+hasheous search zelda --platform "super nintendo"
 hasheous platforms                                         # platforms Hasheous knows about
 hasheous platforms --take 100 --page 2
 hasheous platforms nintendo                                # platforms whose name contains this
@@ -113,6 +116,8 @@ hasheous status                                            # check that the serv
 `lookup` takes a file, which it hashes with MD5 and SHA-1 (and CRC32, when `crc32` or `gzip` is installed), or a hash, whose type it tells by its length. With `unzip` installed, a `.zip` has each file inside it looked up instead. When a file doesn't match, and it has a 16-byte iNES header or a 512-byte copier header (common on SNES `.smc` dumps), it's looked up again without the header.
 
 `thumb` saves the image Hasheous has for a ROM, usually its box art. It's named after the ROM file, or the game's name for a hash, with the image's extension, in the current folder, or the folder given with `--target` (created if needed). It won't replace a file unless you add `--force`, and `--output -` writes it to stdout. `--source thegamesdb` gets an image from TheGamesDB instead, picked with `--image`: `boxart` (the front, by default), `fanart`, `screenshot`, `clearlogo`, `banner`, or `titlescreen`.
+
+`search TITLE` finds games by title in TheGamesDB, through Hasheous, and lists their TheGamesDB IDs. `--platform NAME` keeps games on the platforms whose name contains `NAME`. Hasheous only allows searches from registered apps, so it needs a Hasheous client API key, sent as `X-Client-API-Key`. It's the key Hasheous gives apps such as Gaseous and RomM, not a key from TheGamesDB or IGDB, which Hasheous wouldn't accept: create one on hasheous.org, under an app's Client API Keys, then save it with `hasheous config set client_api_key`.
 
 `platforms NAME` lists the platforms whose name contains `NAME`, ignoring case. Hasheous can't search platforms itself, so this fetches all of them, which takes a few seconds, and keeps them in `~/.cache/hasheous` (or `$XDG_CACHE_HOME/hasheous`) for a day. `--refresh` fetches them again. `--sources` takes any of `TOSEC`, `MAMEArcade`, `MAMEMess`, `NoIntros`, `Redump`, `WHDLoad`, `RetroAchievements`, and `FBNeo`.
 

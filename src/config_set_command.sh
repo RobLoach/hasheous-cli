@@ -5,8 +5,8 @@ file=${hasheous_config_file:-$(hasheous_config_candidates | head -n 1)}
 if [[ -z ${args[value]+set} ]]; then
   if [[ -t 0 ]]; then
     case $key in
-      api_key)
-        read -r -s -p "API key: " value
+      api_key | client_api_key)
+        read -r -s -p "${key//_/ }: " value
         echo >&2
         ;;
       url) read -r -p "Hasheous URL: " value ;;
