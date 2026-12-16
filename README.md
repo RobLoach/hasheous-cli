@@ -24,6 +24,7 @@ TheGamesDb   24326    https://thegamesdb.net/game.php?id=24326
 - `curl` or GNU `wget` 1.15+ (BusyBox wget is not supported)
 - [`jq`](https://jqlang.org)
 - `md5sum` and `sha1sum`, or `md5` and `shasum` on macOS, to look up files
+- `crc32` (optional), to also send a file's CRC32
 
 ## Installation
 
@@ -98,7 +99,7 @@ hasheous platforms --take 100 --page 2
 hasheous status                                            # check that the server is up
 ```
 
-`lookup` takes a file, which it hashes with MD5 and SHA-1, or a hash, whose type it tells by its length. `--sources` takes any of `TOSEC`, `MAMEArcade`, `MAMEMess`, `NoIntros`, `Redump`, `WHDLoad`, `RetroAchievements`, and `FBNeo`.
+`lookup` takes a file, which it hashes with MD5 and SHA-1 (and CRC32, when `crc32` is installed), or a hash, whose type it tells by its length. `--sources` takes any of `TOSEC`, `MAMEArcade`, `MAMEMess`, `NoIntros`, `Redump`, `WHDLoad`, `RetroAchievements`, and `FBNeo`.
 
 ### Other endpoints
 

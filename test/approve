@@ -89,10 +89,16 @@ describe "lookup"
     hasheous lookup 274ed5c2ea2ddc855f67d4c4e61c9d9b7eb68403 >/dev/null || true
     approve "sent" "sent_lookup_sha1"
 
-  it "hashes a file"
+  it "hashes a file, with its CRC32 when crc32 is installed"
     printf 'hasheous test rom\n' >tmp/rom.bin
-    hasheous lookup tmp/rom.bin >/dev/null || true
+    mkdir -p tmp/crc32 tmp/crc32-broken
+    printf '#!/bin/sh\necho A6DF1AA7\n' >tmp/crc32/crc32
+    printf '#!/bin/sh\necho "crc32: Cannot open $1" >&2\n' >tmp/crc32-broken/crc32
+    chmod +x tmp/crc32/crc32 tmp/crc32-broken/crc32
+    PATH=$PWD/tmp/crc32:$PATH hasheous lookup tmp/rom.bin >/dev/null || true
     approve "sent" "sent_lookup_file"
+    PATH=$PWD/tmp/crc32-broken:$PATH hasheous lookup tmp/rom.bin >/dev/null || true
+    approve "sent" "sent_lookup_file_no_crc32"
 
   it "passes --sources along"
     hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9 --sources TOSEC,NoIntros >/dev/null || true

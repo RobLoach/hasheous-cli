@@ -13,10 +13,10 @@ hasheous_hash_type() {
 
 ## Print a JSON object with the MD5 and SHA-1 hashes of FILE, for the
 ## /Lookup/ByHash endpoint. Uses md5sum and sha1sum, or on macOS, md5 and
-## shasum.
+## shasum. The CRC32 is added when the crc32 command is installed.
 ## Usage: hasheous_file_hashes FILE
 hasheous_file_hashes() {
-  local md5 sha1
+  local md5 sha1 crc=""
 
   if command -v md5sum >/dev/null 2>&1; then
     md5=$(md5sum <"$1")
@@ -34,5 +34,13 @@ hasheous_file_hashes() {
     hasheous_die "sha1sum or shasum is needed to hash files"
   fi
 
-  jq -cn --arg md5 "${md5%% *}" --arg sha1 "${sha1%% *}" '{md5: $md5, sha1: $sha1}'
+  # crc32 only reads files, and exits 0 even when it fails, so check what it
+  # printed instead.
+  if command -v crc32 >/dev/null 2>&1; then
+    crc=$(crc32 "$1" 2>/dev/null) || true
+    [[ $crc =~ ^[[:xdigit:]]{8}$ ]] || crc=""
+  fi
+
+  jq -cn --arg md5 "${md5%% *}" --arg sha1 "${sha1%% *}" --arg crc "${crc,,}" \
+    '{md5: $md5, sha1: $sha1} + (if $crc == "" then {} else {crc: $crc} end)'
 }
