@@ -15,7 +15,7 @@ allowed-tools: Bash(hasheous lookup:*) Bash(hasheous thumb:*) Bash(hasheous plat
 
 ## Before you start
 
-1. Run `command -v hasheous`. If it prints nothing, follow [Install hasheous](#install-hasheous) below.
+1. Run `command -v hasheous`. If it prints nothing, the CLI wasn't installed with this skill; follow [Install hasheous](#install-hasheous) below.
 2. It uses https://hasheous.org without any setup, and lookups need no API key. If a command fails with a config error, run `hasheous config show` and tell the user what it says. Never ask for, print, or read the API key or the config file.
 
 ## Rules
@@ -66,14 +66,22 @@ From `hasheous lookup ... --json`:
 
 ## Install hasheous
 
-Installing changes the user's machine, so ask first, and only continue with a yes.
+This skill runs the `hasheous` CLI, which isn't part of the skill. **When you install this skill, install the CLI in the same step**, so the skill works the first time it's used. If you find the CLI missing later, while using the skill, it changes the user's machine, so ask first, and only continue with a yes.
 
 1. Check the requirements: `bash --version` must show 4.2 or newer, and `command -v jq` plus `command -v curl` or `command -v wget` must each print a path (wget must be GNU Wget 1.15+, not BusyBox). If something is missing, tell the user what and how to get it. Don't run a package manager yourself.
 2. Download the script into `~/.local/bin`:
 
    ```bash
-   curl -fsSL --create-dirs -o ~/.local/bin/hasheous https://raw.githubusercontent.com/robloach/hasheous-cli/HEAD/hasheous
-   chmod +x ~/.local/bin/hasheous
+   mkdir -p ~/.local/bin
+   curl -fsSL -o ~/.local/bin/hasheous https://raw.githubusercontent.com/robloach/hasheous-cli/HEAD/hasheous
    ```
 
-3. Run `hasheous --version`. If the command isn't found, use `~/.local/bin/hasheous` for now, and tell the user to add `~/.local/bin` to their `PATH`.
+   Without curl, use `wget -qO ~/.local/bin/hasheous` with the same URL. If the download fails with a 404, the repository may be private; when `gh auth status` shows a GitHub login, download it with that instead:
+
+   ```bash
+   gh api -H 'Accept: application/vnd.github.raw' repos/robloach/hasheous-cli/contents/hasheous >~/.local/bin/hasheous
+   ```
+
+3. Make it runnable: `chmod +x ~/.local/bin/hasheous`.
+4. Run `hasheous --version`. If the command isn't found, use `~/.local/bin/hasheous` for now, and tell the user to add `~/.local/bin` to their `PATH`.
+5. To update the CLI later, repeat steps 2 to 4.
