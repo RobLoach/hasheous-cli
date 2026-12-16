@@ -1,20 +1,24 @@
-api_key="not set"
-if [[ -n $hasheous_api_key ]]; then
-  api_key="****"
-  if ((${#hasheous_api_key} > 8)); then
-    api_key="${hasheous_api_key:0:4}...${hasheous_api_key: -4}"
+## Print KEY with all but its first and last four characters hidden.
+mask() {
+  if [[ -z $1 ]]; then
+    echo "not set"
+  elif ((${#1} > 8)); then
+    echo "${1:0:4}...${1: -4}"
+  else
+    echo "****"
   fi
-fi
+}
 
 timeout=$hasheous_timeout
 if [[ $timeout =~ ^[0-9]+$ ]]; then
   timeout+=s
 fi
 
-printf '%-13s %s\n' \
+printf '%-15s %s\n' \
   "Config file:" "${hasheous_config_file:-none found}" \
   "URL:" "${hasheous_url:-not set}" \
-  "API key:" "$api_key" \
+  "API key:" "$(mask "$hasheous_api_key")" \
+  "Client API key:" "$(mask "$hasheous_client_api_key")" \
   "Timeout:" "$timeout" \
   "HTTP client:" "$hasheous_http_client"
 

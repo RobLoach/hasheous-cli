@@ -6,7 +6,7 @@ compatibility: Requires the hasheous CLI from https://github.com/robloach/hasheo
 metadata:
   author: Rob Loach
   version: "0.1.0"
-allowed-tools: Bash(hasheous lookup:*) Bash(hasheous thumb:*) Bash(hasheous platforms:*) Bash(hasheous status:*) Bash(hasheous config show:*)
+allowed-tools: Bash(hasheous lookup:*) Bash(hasheous search:*) Bash(hasheous thumb:*) Bash(hasheous platforms:*) Bash(hasheous status:*) Bash(hasheous config show:*)
 ---
 
 # Hasheous
@@ -16,7 +16,7 @@ allowed-tools: Bash(hasheous lookup:*) Bash(hasheous thumb:*) Bash(hasheous plat
 ## Before you start
 
 1. Run `command -v hasheous`. If it prints nothing, follow [Install hasheous](#install-hasheous) below.
-2. It uses https://hasheous.org without any setup, and lookups need no API key. If a command fails with a config error, run `hasheous config show` and tell the user what it says. Never ask for, print, or read the API key or the config file.
+2. It uses https://hasheous.org without any setup, and lookups need no API key. If a command fails with a config error, run `hasheous config show` and tell the user what it says. Never ask for, print, or read the API keys or the config file.
 
 ## Rules
 
@@ -40,6 +40,10 @@ allowed-tools: Bash(hasheous lookup:*) Bash(hasheous thumb:*) Bash(hasheous plat
 3. If the file exists already, `thumb` stops with exit 2. Ask the user before adding `--force`, or pick another folder.
 4. A `.zip` holding several files can't be used with `thumb`; ask the user which file inside it they mean, and pass its hash from `unzip -v ZIP` with `--type crc`.
 
+### Find a game by title
+
+Hasheous identifies ROMs by hash, so a ROM file or hash gives the best answer: look for the file first, e.g. in the user's ROM folders. Without one, run `hasheous search "TITLE"`, adding `--platform NAME` to narrow it, and ask the user which result they mean. The IDs it lists are TheGamesDB's.
+
 ### Find a platform
 
 Run `hasheous platforms "NAME"` with words from the platform's full name, e.g. `hasheous platforms "mega drive"`. If nothing matches, try other words from the name before telling the user it isn't there.
@@ -49,6 +53,7 @@ Run `hasheous platforms "NAME"` with words from the platform's full name, e.g. `
 | Command | Does | Notable options |
 |---|---|---|
 | `lookup FILE\|HASH` | Identify a ROM. A file is hashed with MD5 and SHA-1, plus CRC32 when `crc32` or `gzip` is installed. With `unzip`, a `.zip` has each file inside looked up, under a `==> NAME <==` heading when there are several. A file that doesn't match is retried without its iNES or 512-byte copier header; a hash's type is told by its length (8 CRC32, 32 MD5, 40 SHA-1, 64 SHA-256). | `--sources TOSEC,NoIntros,...`, `--fields Platform,Metadata,...`, `--id IGDB` (print only that ID), `--description` (only the game's AI-written description, in Markdown), `--type file\|crc\|md5\|sha1\|sha256`, `--json` |
+| `search TITLE` | Find games by title in TheGamesDB, with their TheGamesDB IDs. Needs a client API key; when it exits 3 saying so, ask the user to run `hasheous config set client_api_key` themselves. | `--platform NAME`, `--page`, `--json` |
 | `thumb FILE\|HASH` | Save the ROM's thumbnail (usually box art) as `ROM-NAME.jpg`, or `GAME-NAME.jpg` for a hash, in the current folder. Tell the user where it went. | `--source thegamesdb` with `--image boxart\|fanart\|screenshot\|clearlogo\|banner\|titlescreen`, `--target DIR` (folder for the default name, created if needed), `--output PATH\|-`, `--force` (replace), `--type` |
 | `platforms [NAME]` | Platforms in the database, or those whose name contains `NAME`, ignoring case (fetches them all, then caches them for a day). Names are spelled out, so search for words, not abbreviations: `"super nintendo"`, not `snes`. | `--page`, `--take`, `--refresh` (with `NAME`, skip the cache), `--json` |
 | `status` | Check the server is up | |

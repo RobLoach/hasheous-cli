@@ -14,6 +14,8 @@ environment_variables:
   validate: url
 - name: hasheous_api_key
   help: Hasheous API key. Lookups don't need one.
+- name: hasheous_client_api_key
+  help: Hasheous client API key, from an app registered on hasheous.org. Only search needs one.
 - name: hasheous_config
   help: Path to a YAML config file to use instead of the default locations
 - name: hasheous_http_client
@@ -34,6 +36,9 @@ flags:
   short: -k
   arg: key
   help: Hasheous API key (overrides HASHEOUS_API_KEY and the config file)
+- long: --client-api-key
+  arg: key
+  help: Hasheous client API key (overrides HASHEOUS_CLIENT_API_KEY and the config file)
 - long: --config
   short: -c
   arg: path
@@ -60,6 +65,7 @@ footer: |-
   Save settings with `hasheous config set`, or write the file yourself:
     url: https://hasheous.org
     api_key: YOUR_API_KEY
+    client_api_key: YOUR_CLIENT_API_KEY
     timeout: 30
     http_client: curl
 
@@ -108,6 +114,30 @@ commands:
   - hasheous lookup game.bin --description
   - hasheous lookup game.bin --fields Platform,Metadata --json
   - hasheous lookup deadbeef --type crc
+
+- name: search
+  help: Search TheGamesDB for games by title, listing their TheGamesDB IDs. Needs a client API key.
+  group: Browse
+  args:
+  - name: title
+    required: true
+    help: Words in the game's title
+  flags:
+  - long: --platform
+    short: -p
+    arg: name
+    help: Only games on platforms whose name contains this, e.g. "super nintendo"
+  - long: --page
+    arg: number
+    help: Page of results to show
+    default: "1"
+    validate: positive_integer
+  - long: --json
+    short: -j
+    help: Print JSON instead of a table
+  examples:
+  - hasheous search "super mario world"
+  - hasheous search zelda --platform "super nintendo"
 
 - name: thumb
   help: Download a ROM's thumbnail image
@@ -229,12 +259,13 @@ commands:
     - name: key
       required: true
       help: Setting to save
-      allowed: [url, api_key, timeout, http_client]
+      allowed: [url, api_key, client_api_key, timeout, http_client]
     - name: value
       help: Value to save. Leave it out to be prompted, which keeps your API key out of your shell history.
     examples:
     - hasheous config set url https://hasheous.org
     - hasheous config set api_key
+    - hasheous config set client_api_key
     - hasheous config set timeout 60
     - pass show hasheous | hasheous config set api_key
 

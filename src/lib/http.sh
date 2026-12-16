@@ -24,11 +24,11 @@ hasheous_response() {
 ## Download PATH from the Hasheous API into FILE, or to stdout when FILE is
 ## -. Exits with an error like hasheous_api's when the download fails, and
 ## leaves FILE alone. Images are often redirected to another host, so this
-## follows redirects, and sends no API key, which images don't need.
+## follows redirects, and sends no API keys, which images don't need.
 ## Usage: hasheous_download PATH FILE
 hasheous_download() {
   local path=$1 file=$2
-  local tmp hasheous_api_key="" hasheous_redirects=5
+  local tmp hasheous_api_key="" hasheous_client_api_key="" hasheous_redirects=5
 
   tmp=$(mktemp -d)
   # shellcheck disable=SC2064 # expand $tmp now; it is local to this function
@@ -113,7 +113,7 @@ hasheous_request_curl() {
     options+=(-H 'Content-Type: application/json' --data-binary "@$tmp/request")
   fi
 
-  printf '%s' "${hasheous_api_key:+X-API-Key: $hasheous_api_key$'\n'}" >"$tmp/headers"
+  printf '%s' "${hasheous_api_key:+X-API-Key: $hasheous_api_key$'\n'}${hasheous_client_api_key:+X-Client-API-Key: $hasheous_client_api_key$'\n'}" >"$tmp/headers"
   hasheous_status=$(curl "${options[@]}" -H "@$tmp/headers" "$url" 2>"$tmp/error") || true
   hasheous_error=$(<"$tmp/error")
   hasheous_error=${hasheous_error#curl: (*) }
@@ -131,7 +131,7 @@ hasheous_request_wget() {
     options+=(--header='Content-Type: application/json' --body-file="$tmp/request")
   fi
 
-  printf '%s' "${hasheous_api_key:+header = X-API-Key: $hasheous_api_key$'\n'}" >"$tmp/wgetrc"
+  printf '%s' "${hasheous_api_key:+header = X-API-Key: $hasheous_api_key$'\n'}${hasheous_client_api_key:+header = X-Client-API-Key: $hasheous_client_api_key$'\n'}" >"$tmp/wgetrc"
   wget --config="$tmp/wgetrc" "${options[@]}" "$url" 2>"$tmp/error" || true
 
   hasheous_status=$(sed -n 's/^ *HTTP\/[0-9.]* \([0-9][0-9][0-9]\).*/\1/p' "$tmp/error" | tail -n 1)
@@ -170,7 +170,7 @@ hasheous_http_error() {
   printf 'HTTP %s%s' "$hasheous_status" "${message:+: $message}"
 
   case $hasheous_status in
-    401 | 403) printf '\nCheck that your API key is correct (hasheous config show).' ;;
+    401 | 403) printf '\nCheck that your API key and client API key are correct (hasheous config show).' ;;
     3??) printf '\nThe server redirected the request. Check the URL, e.g. http vs https.' ;;
   esac
 }
