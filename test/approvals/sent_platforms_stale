@@ -1,0 +1,2 @@
+GET /Lookup/Platforms?PageNumber=1&PageSize=1000
+GET /Lookup/Platforms?PageNumber=2&PageSize=1000

@@ -164,8 +164,11 @@ commands:
   group: Browse
   args:
   - name: name
-    help: Only list platforms whose name contains this, ignoring case
+    help: Only list platforms whose name contains this, ignoring case. The platforms are cached for a day.
   flags:
+  - long: --refresh
+    short: -r
+    help: With NAME, fetch the platforms again instead of using the cache
   - long: --page
     short: -p
     arg: number

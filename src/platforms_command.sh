@@ -5,14 +5,15 @@ if [[ -z $name ]]; then
 else
   # Hasheous can't search platforms, so fetch them all and filter them here,
   # then page through the matches.
-  json=$(hasheous_platforms_all | jq -c --arg name "${name,,}" --argjson page "${args[--page]}" --argjson take "${args[--take]}" '
+  platforms=$(hasheous_platforms_all)
+  json=$(jq -c --arg name "${name,,}" --argjson page "${args[--page]}" --argjson take "${args[--take]}" '
     map(select(.name // "" | ascii_downcase | contains($name))) as $matches
     | {
         objects: $matches[($page - 1) * $take:$page * $take],
         count: ($matches | length),
         pageNumber: $page,
         totalPages: ((($matches | length) + $take - 1) / $take | floor)
-      }')
+      }' <<<"$platforms")
 fi
 
 hasheous_table "$json" '

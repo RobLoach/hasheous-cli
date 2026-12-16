@@ -245,6 +245,21 @@ describe "commands"
   it "pages through the platforms it finds"
     approve "hasheous platforms nintendo --take 2 --page 2"
 
+  it "keeps the platforms in the cache for a day"
+    hasheous platforms nintendo >/dev/null
+    approve "sent" "sent_platforms_cached"
+    approve "ls ~/.cache/hasheous/hasheous.org" "platforms_cache_file"
+    hasheous platforms nintendo --refresh >/dev/null
+    approve "sent" "sent_platforms_refresh"
+    touch -d '2 days ago' ~/.cache/hasheous/hasheous.org/platforms.json
+    hasheous platforms nintendo >/dev/null
+    approve "sent" "sent_platforms_stale"
+
+  it "fails, and caches nothing, when the platforms can't be fetched"
+    approve "fake_status=500 fake_body='' hasheous -u https://broken.example platforms nintendo" "platforms_fetch_error"
+    expect_exit_code 1
+    approve "ls ~/.cache/hasheous" "platforms_cache_error"
+
   it "says when no platform matches"
     approve "hasheous platforms atari"
 
