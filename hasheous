@@ -106,7 +106,7 @@ hasheous_lookup_usage() {
   printf "hasheous lookup - Identify a ROM by its file or hash\n\n"
 
   printf "%s\n" "Usage:"
-  printf "  hasheous lookup TARGET [OPTIONS]\n"
+  printf "  hasheous lookup TARGET... [OPTIONS]\n"
   printf "  hasheous lookup --help | -h\n"
   echo
 
@@ -148,8 +148,8 @@ hasheous_lookup_usage() {
 
     printf "%s\n" "Arguments:"
 
-    printf "  %s\n" "TARGET"
-    printf "    A ROM file to hash, or a CRC32, MD5, SHA-1, or SHA-256 hash. With unzip\n    installed, each file in a .zip is looked up.\n"
+    printf "  %s\n" "TARGET..."
+    printf "    A ROM file to hash, or a CRC32, MD5, SHA-1, or SHA-256 hash. With unzip\n    installed, each file in a .zip is looked up. Give several to look them all\n    up, as a table.\n"
     echo
 
     printf "%s\n" "Examples:"
@@ -160,6 +160,7 @@ hasheous_lookup_usage() {
     printf "  hasheous lookup game.bin --description\n"
     printf "  hasheous lookup game.bin --fields Platform,Metadata --json\n"
     printf "  hasheous lookup deadbeef --type crc\n"
+    printf "  hasheous lookup roms/*.zip\n"
     echo
 
   fi
@@ -212,7 +213,7 @@ hasheous_thumb_usage() {
   printf "hasheous thumb - Download a ROM's thumbnail image\n\n"
 
   printf "%s\n" "Usage:"
-  printf "  hasheous thumb ROM [OPTIONS]\n"
+  printf "  hasheous thumb ROM... [OPTIONS]\n"
   printf "  hasheous thumb --help | -h\n"
   echo
 
@@ -257,13 +258,14 @@ hasheous_thumb_usage() {
 
     printf "%s\n" "Arguments:"
 
-    printf "  %s\n" "ROM"
-    printf "    A ROM file to hash, or a CRC32, MD5, SHA-1, or SHA-256 hash. A .zip must\n    hold one file.\n"
+    printf "  %s\n" "ROM..."
+    printf "    A ROM file to hash, or a CRC32, MD5, SHA-1, or SHA-256 hash. A .zip must\n    hold one file. Give several to save them all, skipping any saved before.\n"
     echo
 
     printf "%s\n" "Examples:"
     printf "  hasheous thumb \"Super Mario World (USA).sfc\"\n"
     printf "  hasheous thumb \"Super Mario World (USA).sfc\" --target thumbnails\n"
+    printf "  hasheous thumb roms/*.zip --target thumbnails\n"
     printf "  hasheous thumb b19ed489 --output smw.jpg\n"
     printf "  hasheous thumb b19ed489 --source thegamesdb --image screenshot\n"
     printf "  hasheous thumb b19ed489 -o - | kitty +kitten icat\n"
@@ -785,7 +787,7 @@ hasheous_headerless_body() {
   elif ((size > 512 && size % 1024 == 512)); then
     skip=512
   else
-    return
+    return 0
   fi
 
   hasheous_hashes_json \
@@ -1006,7 +1008,7 @@ hasheous_find() {
 
   hasheous_request POST "/Lookup/ByHash$query" "$body"
   if [[ $hasheous_status == 404 ]] && (($# > 0)); then
-    body=$("$@")
+    body=$("$@") || body=""
     if [[ -n $body ]]; then
       hasheous_request POST "/Lookup/ByHash$query" "$body"
     fi
@@ -1019,7 +1021,7 @@ hasheous_lookup() {
 
   # Return on failure explicitly: hasheous_lookup_zip runs this where set -e
   # doesn't apply.
-  query=$(hasheous_query returnSources "${args[--sources]:-}" returnFields "${args[--fields]:-}")
+  query=$(hasheous_lookup_query)
   json=$(hasheous_find "$query" "$@") || return
 
   if [[ -n ${args[--id]:-} ]]; then
@@ -1092,6 +1094,96 @@ hasheous_lookup_zip() {
   fi
 }
 
+hasheous_lookup_query() {
+  hasheous_query returnSources "${args[--sources]:-}" returnFields "${args[--fields]:-}"
+}
+
+hasheous_lookup_many() {
+  local target tmp n=0 status
+
+  if [[ -n ${args[--description]:-} ]]; then
+    hasheous_fail 2 "--description takes one TARGET"
+  fi
+
+  tmp=$(mktemp -d)
+  # shellcheck disable=SC2064 # expand $tmp now; it is local to this function
+  trap "rm -rf '$tmp'" EXIT
+  : >"$tmp/items"
+  for target in "$@"; do
+    n=$((n + 1))
+    hasheous_progress "$n" "$#"
+    hasheous_try hasheous_lookup_target_items "$target" "$tmp" >>"$tmp/items" 2>"$tmp/error"
+    if ((hasheous_try_status != 0)); then
+      hasheous_lookup_error_item "$target" "$hasheous_try_status" "$tmp/error" >>"$tmp/items"
+    fi
+  done
+
+  if [[ -n ${args[--json]:-} ]]; then
+    jq -s . "$tmp/items"
+  elif [[ -n ${args[--id]:-} ]]; then
+    hasheous_columns < <(jq -rs --arg source "${args[--id],,}" "$(hasheous_jq_defs)"'
+      ["FILE", "ID"],
+      (.[] | [.target, ((.result // {}) | first(mapped[] | select(.source | ascii_downcase == $source) | .id) // "-")])
+      | map(tostring | one_line) | join("\t")' "$tmp/items")
+  else
+    hasheous_columns < <(jq -rs "$(hasheous_jq_defs)"'
+      ["FILE", "NAME", "PLATFORM", "SIGNATURE"],
+      (.[] | if .result then
+        [.target, .result.name, .result.platform.name, .result.signature.rom.signatureSource]
+      elif .status == 5 then
+        [.target, "not found", null, null]
+      else
+        [.target, "error: \(.error)", null, null]
+      end)
+      | map(if . == null or . == "" then "-" else tostring | one_line end) | join("\t")' "$tmp/items")
+  fi
+
+  # Any failure other than no match says more, so it wins.
+  status=$(jq -rs '[.[] | .status // empty] | (map(select(. != 5)) | last) // (if length > 0 then 5 else 0 end)' "$tmp/items")
+  rm -rf "$tmp"
+  trap - EXIT
+  if ((status != 0)); then
+    exit "$status"
+  fi
+}
+
+hasheous_lookup_target_items() {
+  local target=$1 tmp=$2 type entry entries=()
+
+  type=$(hasheous_target_type "$target")
+  if [[ $type != zip ]]; then
+    hasheous_lookup_item "$target" "$tmp" "$(hasheous_target_body "$target" "$type")" hasheous_target_headerless "$target" "$type"
+    return
+  fi
+
+  mapfile -t entries < <(hasheous_zip_entries "$target")
+  if ((${#entries[@]} == 0)); then
+    hasheous_fail 2 "no files found in zip: $target"
+  fi
+  for entry in "${entries[@]}"; do
+    hasheous_lookup_item "$target${entries[1]+: ${entry#*$'\t'}}" "$tmp" \
+      "$(hasheous_zip_entry_hashes "$target" "${entry#*$'\t'}" "${entry%%$'\t'*}")" \
+      hasheous_headerless_body "$target" "${entry#*$'\t'}"
+  done
+}
+
+hasheous_lookup_item() {
+  local label=$1 tmp=$2
+  shift 2
+
+  hasheous_try hasheous_find "$(hasheous_lookup_query)" "$@" >"$tmp/json" 2>"$tmp/item-error"
+  if ((hasheous_try_status == 0)); then
+    jq -c --arg target "$label" '{target: $target, result: .}' "$tmp/json"
+  else
+    hasheous_lookup_error_item "$label" "$hasheous_try_status" "$tmp/item-error"
+  fi
+}
+
+hasheous_lookup_error_item() {
+  jq -cn --arg target "$1" --argjson status "$2" --arg error "$(hasheous_error_message "$3")" \
+    '{target: $target, error: $error, status: $status}'
+}
+
 hasheous_die() {
   hasheous_fail 1 "$*"
 }
@@ -1154,6 +1246,32 @@ def sources: mapped | map(.source) | join(", ");
 def page_footer:
   if .count == 0 then "No results." else "Page \(.pageNumber) of \(.totalPages), \(.count) total" end;
 JQ
+}
+
+hasheous_try() {
+  set +e
+  (
+    set -e
+    "$@"
+  )
+  hasheous_try_status=$?
+  set -e
+}
+
+hasheous_error_message() {
+  local message
+
+  message=$(head -n 1 "$1")
+  echo "${message#hasheous: }"
+}
+
+hasheous_progress() {
+  if [[ -t 2 ]]; then
+    printf '\r\033[K%s %s of %s' "${3:-Looking up}" "$1" "$2" >&2
+    if (($1 == $2)); then
+      printf '\r\033[K' >&2
+    fi
+  fi
 }
 
 hasheous_platforms_all() {
@@ -1294,6 +1412,66 @@ hasheous_thegamesdb_platforms() {
   echo "$ids"
 }
 
+hasheous_thumb() {
+  local target=$1
+  local output=${args[--output]:-} dir=${args[--target]:-}
+  local type json name link base tmp
+
+  type=$(hasheous_target_type "$target")
+  json=$(hasheous_find "$(hasheous_query returnFields Attributes,Metadata)" "$(hasheous_target_body "$target" "$type")" hasheous_target_headerless "$target" "$type")
+  name=$(jq -r '.name // "thumbnail"' <<<"$json")
+  if [[ ${args[--source]} == thegamesdb ]]; then
+    link=$(hasheous_thegamesdb_image "$json" "${args[--image]}")
+  else
+    link=$(jq -r 'first(.attributes[]? | select(.attributeType == "ImageId" and .link != null) | .link) // empty' <<<"$json")
+  fi
+  if [[ -z $link ]]; then
+    hasheous_fail 5 "no thumbnail for $name"
+  fi
+
+  if [[ -n $output ]]; then
+    if [[ $output != - && -e $output && -z ${args[--force]:-} ]]; then
+      hasheous_fail 2 "$output already exists; add --force to replace it"
+    fi
+    hasheous_download "${link#/api/v1}" "$output"
+    if [[ $output != - ]]; then
+      echo "Saved the thumbnail for $name to $output"
+    fi
+    return
+  fi
+
+  # Without --output, name the file after the ROM, or the game for a hash,
+  # and give it the extension the image's contents call for. --target sets
+  # the folder it goes in.
+  if [[ $type == file || $type == zip ]]; then
+    base=${target##*/}
+    base=${base%.*}
+  else
+    base=${name//\//-}
+  fi
+
+  tmp=$(mktemp)
+  hasheous_download "${link#/api/v1}" "$tmp"
+  output=$base.$(hasheous_image_extension "$tmp")
+  if [[ -n $dir ]]; then
+    if ! mkdir -p "$dir"; then
+      rm -f "$tmp"
+      hasheous_fail 2 "cannot create folder: $dir"
+    fi
+    output=${dir%/}/$output
+  fi
+  if [[ -e $output && -z ${args[--force]:-} ]]; then
+    rm -f "$tmp"
+    if [[ -n ${hasheous_thumb_skip_existing:-} ]]; then
+      echo "Skipped $name: $output already exists"
+      return
+    fi
+    hasheous_fail 2 "$output already exists; add --force to replace it"
+  fi
+  mv "$tmp" "$output"
+  echo "Saved the thumbnail for $name to $output"
+}
+
 validate_fields() {
   local field fields
 
@@ -1357,9 +1535,17 @@ yaml_load() {
 
 hasheous_lookup_command() {
 
-  target=${args[target]}
-  type=$(hasheous_target_type "$target")
+  # Bashly gives repeated arguments as one string of quoted words.
+  targets=()
+  eval "targets=(${args[target]})"
 
+  if ((${#targets[@]} > 1)); then
+    hasheous_lookup_many "${targets[@]}"
+    return
+  fi
+
+  target=${targets[0]}
+  type=$(hasheous_target_type "$target")
   if [[ $type == zip ]]; then
     hasheous_lookup_zip "$target"
   else
@@ -1393,63 +1579,42 @@ hasheous_search_command() {
 
 hasheous_thumb_command() {
 
-  target=${args[rom]}
-  output=${args[--output]:-}
+  # Bashly gives repeated arguments as one string of quoted words.
+  targets=()
+  eval "targets=(${args[rom]})"
   dir=${args[--target]:-}
-  type=$(hasheous_target_type "$target")
 
   if [[ -n $dir && -e $dir && ! -d $dir ]]; then
     hasheous_fail 2 "not a folder: $dir"
   fi
 
-  json=$(hasheous_find "$(hasheous_query returnFields Attributes,Metadata)" "$(hasheous_target_body "$target" "$type")" hasheous_target_headerless "$target" "$type")
-  name=$(jq -r '.name // "thumbnail"' <<<"$json")
-  if [[ ${args[--source]} == thegamesdb ]]; then
-    link=$(hasheous_thegamesdb_image "$json" "${args[--image]}")
-  else
-    link=$(jq -r 'first(.attributes[]? | select(.attributeType == "ImageId" and .link != null) | .link) // empty' <<<"$json")
-  fi
-  if [[ -z $link ]]; then
-    hasheous_fail 5 "no thumbnail for $name"
-  fi
-
-  if [[ -n $output ]]; then
-    if [[ $output != - && -e $output && -z ${args[--force]:-} ]]; then
-      hasheous_fail 2 "$output already exists; add --force to replace it"
-    fi
-    hasheous_download "${link#/api/v1}" "$output"
-    if [[ $output != - ]]; then
-      echo "Saved the thumbnail for $name to $output"
-    fi
+  if ((${#targets[@]} == 1)); then
+    hasheous_thumb "${targets[0]}"
     return
   fi
 
-  # Without --output, name the file after the ROM, or the game for a hash, and
-  # give it the extension the image's contents call for. --target sets the
-  # folder it goes in.
-  if [[ $type == file || $type == zip ]]; then
-    base=${target##*/}
-    base=${base%.*}
-  else
-    base=${name//\//-}
+  if [[ -n ${args[--output]:-} ]]; then
+    hasheous_fail 2 "--output takes one ROM; use --target DIR to save several"
   fi
 
-  tmp=$(mktemp)
-  hasheous_download "${link#/api/v1}" "$tmp"
-  output=$base.$(hasheous_image_extension "$tmp")
-  if [[ -n $dir ]]; then
-    if ! mkdir -p "$dir"; then
-      rm -f "$tmp"
-      hasheous_fail 2 "cannot create folder: $dir"
+  # With several ROMs, one that fails is reported and skipped, as are images
+  # saved before, so running it again fills in what's missing.
+  hasheous_thumb_skip_existing=1
+  errors=$(mktemp)
+  status=0
+  for target in "${targets[@]}"; do
+    hasheous_try hasheous_thumb "$target" 2>"$errors"
+    if ((hasheous_try_status != 0)); then
+      echo "hasheous: $target: $(hasheous_error_message "$errors")" >&2
+      if ((status == 0 || status == 5)); then
+        status=$hasheous_try_status
+      fi
     fi
-    output=${dir%/}/$output
+  done
+  rm -f "$errors"
+  if ((status != 0)); then
+    exit "$status"
   fi
-  if [[ -e $output && -z ${args[--force]:-} ]]; then
-    rm -f "$tmp"
-    hasheous_fail 2 "$output already exists; add --force to replace it"
-  fi
-  mv "$tmp" "$output"
-  echo "Saved the thumbnail for $name to $output"
 
 }
 
@@ -1946,13 +2111,14 @@ hasheous_lookup_parse_requirements() {
         while [[ $# -gt 0 ]]; do
           key="$1"
 
+          escaped="$(printf '%q' "$1")"
           if [[ -z ${args['target']+x} ]]; then
-            args['target']=$1
-            shift
+            args['target']="$escaped"
           else
-            printf "invalid argument: %s\n" "$key" >&2
-            exit 1
+            args['target']="${args['target']} $escaped"
+
           fi
+          shift
 
         done
         break
@@ -1965,13 +2131,14 @@ hasheous_lookup_parse_requirements() {
 
       *)
 
+        escaped="$(printf '%q' "$1")"
         if [[ -z ${args['target']+x} ]]; then
-          args['target']=$1
-          shift
+          args['target']="$escaped"
         else
-          printf "invalid argument: %s\n" "$key" >&2
-          exit 1
+          args['target']="${args['target']} $escaped"
+
         fi
+        shift
 
         ;;
 
@@ -1979,7 +2146,7 @@ hasheous_lookup_parse_requirements() {
   done
 
   if [[ -z ${args['target']+x} ]]; then
-    printf "missing required argument: TARGET\nusage: hasheous lookup TARGET [OPTIONS]\n" >&2
+    printf "missing required argument: TARGET\nusage: hasheous lookup TARGET... [OPTIONS]\n" >&2
 
     exit 1
   fi
@@ -2215,13 +2382,14 @@ hasheous_thumb_parse_requirements() {
         while [[ $# -gt 0 ]]; do
           key="$1"
 
+          escaped="$(printf '%q' "$1")"
           if [[ -z ${args['rom']+x} ]]; then
-            args['rom']=$1
-            shift
+            args['rom']="$escaped"
           else
-            printf "invalid argument: %s\n" "$key" >&2
-            exit 1
+            args['rom']="${args['rom']} $escaped"
+
           fi
+          shift
 
         done
         break
@@ -2234,13 +2402,14 @@ hasheous_thumb_parse_requirements() {
 
       *)
 
+        escaped="$(printf '%q' "$1")"
         if [[ -z ${args['rom']+x} ]]; then
-          args['rom']=$1
-          shift
+          args['rom']="$escaped"
         else
-          printf "invalid argument: %s\n" "$key" >&2
-          exit 1
+          args['rom']="${args['rom']} $escaped"
+
         fi
+        shift
 
         ;;
 
@@ -2248,7 +2417,7 @@ hasheous_thumb_parse_requirements() {
   done
 
   if [[ -z ${args['rom']+x} ]]; then
-    printf "missing required argument: ROM\nusage: hasheous thumb ROM [OPTIONS]\n" >&2
+    printf "missing required argument: ROM\nusage: hasheous thumb ROM... [OPTIONS]\n" >&2
 
     exit 1
   fi
@@ -3225,10 +3394,9 @@ hasheous_lookup_completion() {
         shift
         ;;
       *)
-        if [[ $completion_arg_index -ge 1 ]]; then
-          return
+        if [[ $completion_arg_index -lt 0 ]]; then
+          completion_arg_index=$((completion_arg_index + 1))
         fi
-        completion_arg_index=$((completion_arg_index + 1))
         shift
 
         ;;
@@ -3404,10 +3572,9 @@ hasheous_thumb_completion() {
 
         ;;
       *)
-        if [[ $completion_arg_index -ge 1 ]]; then
-          return
+        if [[ $completion_arg_index -lt 0 ]]; then
+          completion_arg_index=$((completion_arg_index + 1))
         fi
-        completion_arg_index=$((completion_arg_index + 1))
         shift
 
         ;;

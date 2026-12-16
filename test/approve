@@ -188,6 +188,35 @@ describe "lookup"
     approve "hasheous lookup tmp" "lookup_directory"
     expect_exit_code 2
 
+describe "several targets"
+  it "looks them all up, as a table, carrying on past failures"
+    approve "hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9 00000000000000000000000000000000 fixtures/several.zip" "lookup_several"
+    expect_exit_code 5
+    approve "hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9 missing.bin 00000000000000000000000000000000" "lookup_several_error"
+    expect_exit_code 2
+
+  it "prints them as a JSON array"
+    approve "hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9 00000000000000000000000000000000 --json | jq -c '.[] | {target, name: .result.name, error, status}'" "lookup_several_json"
+
+  it "prints each one's ID with --id"
+    approve "hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9 00000000000000000000000000000000 --id igdb" "lookup_several_id"
+    expect_exit_code 5
+
+  it "takes --description with only one"
+    approve "hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9 6e89d59c --description" "lookup_several_description"
+    expect_exit_code 2
+
+  it "saves each thumbnail, skipping failures and files saved before"
+    approve "hasheous thumb 5d7550788a4d1b47ad81fbbbf5c615a9 6e89d59c -t tmp/batch" "thumb_several"
+    expect_exit_code 5
+    approve "hasheous thumb 5d7550788a4d1b47ad81fbbbf5c615a9 6e89d59c -t tmp/batch" "thumb_several_again"
+    expect_exit_code 5
+    approve "ls tmp/batch" "thumb_several_saved"
+
+  it "takes --output with only one ROM"
+    approve "hasheous thumb 5d7550788a4d1b47ad81fbbbf5c615a9 6e89d59c -o tmp/x.png" "thumb_several_output"
+    expect_exit_code 2
+
 describe "search"
   it "needs a client API key"
     approve "hasheous search 'super mario world'" "search_no_key"

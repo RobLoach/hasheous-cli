@@ -31,12 +31,12 @@ allowed-tools: Bash(hasheous lookup:*) Bash(hasheous search:*) Bash(hasheous thu
 ### Identify ROMs
 
 1. Run `hasheous lookup FILE` on the ROM or its `.zip`. Show the user the result as it prints.
-2. For several files, run `lookup` on each in turn, adding `--json` to collect the results, and summarize them in one table. A file that exits 5 isn't in Hasheous; list it as unmatched and carry on.
+2. For several files, pass them all to one `lookup`, e.g. `hasheous lookup roms/*.zip`. It prints one row per file (per file inside a zip holding several), with `not found` for ROMs Hasheous doesn't know, and carries on past failures. It exits 5 if any didn't match. Add `--json` for an array of `{target, result}` objects, or `{target, error, status}` for failures.
 3. For a ROM's ID in one database, such as to link it to RetroAchievements, use `--id SOURCE`, e.g. `hasheous lookup FILE --id RetroAchievements`.
 
 ### Get box art or other images
 
-1. Run `hasheous thumb FILE -t DIR` to save the image Hasheous has, usually box art, into `DIR`. Tell the user the path it printed.
+1. Run `hasheous thumb FILE -t DIR` to save the image Hasheous has, usually box art, into `DIR`. Tell the user the path it printed. For several ROMs, pass them all, e.g. `hasheous thumb roms/*.zip -t DIR`: ROMs without an image are reported and skipped, and images saved before are skipped, so running it again fills in what's missing.
 2. If it exits 5 with "no thumbnail", or the user wants a different image, try TheGamesDB: `hasheous thumb FILE -t DIR --source thegamesdb --image boxart`. `--image` also takes `fanart`, `screenshot`, `clearlogo`, `banner`, and `titlescreen`.
 3. If the file exists already, `thumb` stops with exit 2. Ask the user before adding `--force`, or pick another folder.
 4. A `.zip` holding several files can't be used with `thumb`; ask the user which file inside it they mean, and pass its hash from `unzip -v ZIP` with `--type crc`.
