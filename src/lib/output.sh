@@ -76,3 +76,40 @@ def page_footer:
   if .count == 0 then "No results." else "Page \(.pageNumber) of \(.totalPages), \(.count) total" end;
 JQ
 }
+
+## Run COMMAND in a subshell, which stops at the first error as hasheous
+## does, and store its exit status in hasheous_try_status, without stopping
+## hasheous. Calling COMMAND with || would turn set -e off inside it, so
+## this turns set -e off only around the subshell instead.
+## Usage: hasheous_try COMMAND...
+hasheous_try() {
+  set +e
+  (
+    set -e
+    "$@"
+  )
+  hasheous_try_status=$?
+  set -e
+}
+
+## Print the message of an error hasheous_fail printed to FILE: its first
+## line, without the "hasheous: " in front.
+## Usage: hasheous_error_message FILE
+hasheous_error_message() {
+  local message
+
+  message=$(head -n 1 "$1")
+  echo "${message#hasheous: }"
+}
+
+## Print "Looking up N of TOTAL" over the last one, when stderr is a
+## terminal, so a long run shows how far along it is.
+## Usage: hasheous_progress N TOTAL
+hasheous_progress() {
+  if [[ -t 2 ]]; then
+    printf '\r\033[K%s %s of %s' "${3:-Looking up}" "$1" "$2" >&2
+    if (($1 == $2)); then
+      printf '\r\033[K' >&2
+    fi
+  fi
+}

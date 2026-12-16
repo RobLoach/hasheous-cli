@@ -139,7 +139,7 @@ hasheous_headerless_body() {
   elif ((size > 512 && size % 1024 == 512)); then
     skip=512
   else
-    return
+    return 0
   fi
 
   hasheous_hashes_json \

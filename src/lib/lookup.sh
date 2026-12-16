@@ -8,7 +8,7 @@ hasheous_find() {
 
   hasheous_request POST "/Lookup/ByHash$query" "$body"
   if [[ $hasheous_status == 404 ]] && (($# > 0)); then
-    body=$("$@")
+    body=$("$@") || body=""
     if [[ -n $body ]]; then
       hasheous_request POST "/Lookup/ByHash$query" "$body"
     fi
@@ -25,7 +25,7 @@ hasheous_lookup() {
 
   # Return on failure explicitly: hasheous_lookup_zip runs this where set -e
   # doesn't apply.
-  query=$(hasheous_query returnSources "${args[--sources]:-}" returnFields "${args[--fields]:-}")
+  query=$(hasheous_lookup_query)
   json=$(hasheous_find "$query" "$@") || return
 
   if [[ -n ${args[--id]:-} ]]; then
@@ -100,4 +100,112 @@ hasheous_lookup_zip() {
   if ((status != 0)); then
     exit "$status"
   fi
+}
+
+## Print the /Lookup/ByHash query string for --sources and --fields.
+hasheous_lookup_query() {
+  hasheous_query returnSources "${args[--sources]:-}" returnFields "${args[--fields]:-}"
+}
+
+## Look up each TARGET, and print one row for each: a table of what matched,
+## or with --id, each one's ID in that source, or with --json, an array of
+## {target, result} objects, or {target, error, status} for those that
+## failed. Each file in a zip holding several gets its own row. A target that
+## fails doesn't stop the rest. Exits 5 when anything didn't match, or with
+## the exit status of any other failure.
+## Usage: hasheous_lookup_many TARGET...
+hasheous_lookup_many() {
+  local target tmp n=0 status
+
+  if [[ -n ${args[--description]:-} ]]; then
+    hasheous_fail 2 "--description takes one TARGET"
+  fi
+
+  tmp=$(mktemp -d)
+  # shellcheck disable=SC2064 # expand $tmp now; it is local to this function
+  trap "rm -rf '$tmp'" EXIT
+  : >"$tmp/items"
+  for target in "$@"; do
+    n=$((n + 1))
+    hasheous_progress "$n" "$#"
+    hasheous_try hasheous_lookup_target_items "$target" "$tmp" >>"$tmp/items" 2>"$tmp/error"
+    if ((hasheous_try_status != 0)); then
+      hasheous_lookup_error_item "$target" "$hasheous_try_status" "$tmp/error" >>"$tmp/items"
+    fi
+  done
+
+  if [[ -n ${args[--json]:-} ]]; then
+    jq -s . "$tmp/items"
+  elif [[ -n ${args[--id]:-} ]]; then
+    hasheous_columns < <(jq -rs --arg source "${args[--id],,}" "$(hasheous_jq_defs)"'
+      ["FILE", "ID"],
+      (.[] | [.target, ((.result // {}) | first(mapped[] | select(.source | ascii_downcase == $source) | .id) // "-")])
+      | map(tostring | one_line) | join("\t")' "$tmp/items")
+  else
+    hasheous_columns < <(jq -rs "$(hasheous_jq_defs)"'
+      ["FILE", "NAME", "PLATFORM", "SIGNATURE"],
+      (.[] | if .result then
+        [.target, .result.name, .result.platform.name, .result.signature.rom.signatureSource]
+      elif .status == 5 then
+        [.target, "not found", null, null]
+      else
+        [.target, "error: \(.error)", null, null]
+      end)
+      | map(if . == null or . == "" then "-" else tostring | one_line end) | join("\t")' "$tmp/items")
+  fi
+
+  # Any failure other than no match says more, so it wins.
+  status=$(jq -rs '[.[] | .status // empty] | (map(select(. != 5)) | last) // (if length > 0 then 5 else 0 end)' "$tmp/items")
+  rm -rf "$tmp"
+  trap - EXIT
+  if ((status != 0)); then
+    exit "$status"
+  fi
+}
+
+## Print a JSON line for each lookup TARGET needs, as hasheous_lookup_item
+## does: one, or one for each file in a zip holding several. TMP is a folder
+## for working files.
+## Usage: hasheous_lookup_target_items TARGET TMP
+hasheous_lookup_target_items() {
+  local target=$1 tmp=$2 type entry entries=()
+
+  type=$(hasheous_target_type "$target")
+  if [[ $type != zip ]]; then
+    hasheous_lookup_item "$target" "$tmp" "$(hasheous_target_body "$target" "$type")" hasheous_target_headerless "$target" "$type"
+    return
+  fi
+
+  mapfile -t entries < <(hasheous_zip_entries "$target")
+  if ((${#entries[@]} == 0)); then
+    hasheous_fail 2 "no files found in zip: $target"
+  fi
+  for entry in "${entries[@]}"; do
+    hasheous_lookup_item "$target${entries[1]+: ${entry#*$'\t'}}" "$tmp" \
+      "$(hasheous_zip_entry_hashes "$target" "${entry#*$'\t'}" "${entry%%$'\t'*}")" \
+      hasheous_headerless_body "$target" "${entry#*$'\t'}"
+  done
+}
+
+## Look up BODY, like hasheous_find, and print a JSON line with LABEL as its
+## target, and the response as its result, or the error and exit status.
+## Usage: hasheous_lookup_item LABEL TMP BODY [COMMAND...]
+hasheous_lookup_item() {
+  local label=$1 tmp=$2
+  shift 2
+
+  hasheous_try hasheous_find "$(hasheous_lookup_query)" "$@" >"$tmp/json" 2>"$tmp/item-error"
+  if ((hasheous_try_status == 0)); then
+    jq -c --arg target "$label" '{target: $target, result: .}' "$tmp/json"
+  else
+    hasheous_lookup_error_item "$label" "$hasheous_try_status" "$tmp/item-error"
+  fi
+}
+
+## Print a JSON line for a TARGET that failed with exit STATUS, and the error
+## hasheous_fail printed to FILE.
+## Usage: hasheous_lookup_error_item TARGET STATUS FILE
+hasheous_lookup_error_item() {
+  jq -cn --arg target "$1" --argjson status "$2" --arg error "$(hasheous_error_message "$3")" \
+    '{target: $target, error: $error, status: $status}'
 }

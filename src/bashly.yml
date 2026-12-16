@@ -76,7 +76,8 @@ commands:
   args:
   - name: target
     required: true
-    help: A ROM file to hash, or a CRC32, MD5, SHA-1, or SHA-256 hash. With unzip installed, each file in a .zip is looked up.
+    repeatable: true
+    help: A ROM file to hash, or a CRC32, MD5, SHA-1, or SHA-256 hash. With unzip installed, each file in a .zip is looked up. Give several to look them all up, as a table.
     completions:
       options: [files]
   flags:
@@ -114,6 +115,7 @@ commands:
   - hasheous lookup game.bin --description
   - hasheous lookup game.bin --fields Platform,Metadata --json
   - hasheous lookup deadbeef --type crc
+  - hasheous lookup roms/*.zip
 
 - name: search
   help: Search TheGamesDB for games by title, through Hasheous, listing their TheGamesDB IDs. Needs a Hasheous client API key.
@@ -145,7 +147,8 @@ commands:
   args:
   - name: rom
     required: true
-    help: A ROM file to hash, or a CRC32, MD5, SHA-1, or SHA-256 hash. A .zip must hold one file.
+    repeatable: true
+    help: A ROM file to hash, or a CRC32, MD5, SHA-1, or SHA-256 hash. A .zip must hold one file. Give several to save them all, skipping any saved before.
     completions:
       options: [files]
   flags:
@@ -185,6 +188,7 @@ commands:
   examples:
   - hasheous thumb "Super Mario World (USA).sfc"
   - hasheous thumb "Super Mario World (USA).sfc" --target thumbnails
+  - hasheous thumb roms/*.zip --target thumbnails
   - hasheous thumb b19ed489 --output smw.jpg
   - hasheous thumb b19ed489 --source thegamesdb --image screenshot
   - hasheous thumb b19ed489 -o - | kitty +kitten icat

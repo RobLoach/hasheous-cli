@@ -95,6 +95,7 @@ Run `hasheous --help`, or `hasheous COMMAND --help` for any command, to see all 
 ```bash
 hasheous lookup game.bin                                   # hash a ROM file and look it up
 hasheous lookup game.zip                                   # look up each file in a zip
+hasheous lookup roms/*.zip                                 # look up several, as a table
 hasheous lookup 6e89d59c                                   # CRC32
 hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9           # MD5
 hasheous lookup 274ed5c2ea2ddc855f67d4c4e61c9d9b7eb68403   # SHA-1
@@ -106,6 +107,7 @@ hasheous lookup deadbeef --type crc                        # a hash, even if a f
 hasheous thumb game.bin                                    # save its thumbnail as game.jpg
 hasheous thumb b19ed489 -o smw.jpg                         # a hash's thumbnail, to a file you name
 hasheous thumb game.bin -t thumbnails                      # save it in the thumbnails folder
+hasheous thumb roms/*.zip -t thumbnails                    # save them all, skipping any saved before
 hasheous thumb game.bin -s thegamesdb -i screenshot        # a screenshot from TheGamesDB
 hasheous search "super mario world"                        # find games by title (needs a client API key)
 hasheous search zelda --platform "super nintendo"
@@ -120,6 +122,8 @@ hasheous status                                            # check that the serv
 `thumb` saves the image Hasheous has for a ROM, usually its box art. It's named after the ROM file, or the game's name for a hash, with the image's extension, in the current folder, or the folder given with `--target` (created if needed). It won't replace a file unless you add `--force`, and `--output -` writes it to stdout. `--source thegamesdb` gets an image from TheGamesDB instead, picked with `--image`: `boxart` (the front, by default), `fanart`, `screenshot`, `clearlogo`, `banner`, or `titlescreen`.
 
 `search TITLE` finds games by title in TheGamesDB, through Hasheous, and lists their TheGamesDB IDs. `--platform NAME` keeps games on the platforms whose name contains `NAME`. Hasheous only allows searches from registered apps, so it needs a Hasheous client API key, sent as `X-Client-API-Key`. It's the key Hasheous gives apps such as Gaseous and RomM, not a key from TheGamesDB or IGDB, which Hasheous wouldn't accept: create one on hasheous.org, under an app's Client API Keys, then save it with `hasheous config set client_api_key`.
+
+Give `lookup` or `thumb` several files or hashes to work through them all. `lookup` prints a table with a row for each, or each file inside a zip holding several, and `--id` or `--json` work as well. Ones that fail are reported, and the rest carry on; it exits 5 if any didn't match, or with the code of any other error. `thumb` saves each image under its default name, in the `--target` folder, skipping images saved before, so running it again fills in what's missing.
 
 `platforms NAME` lists the platforms whose name contains `NAME`, ignoring case. Hasheous can't search platforms itself, so this fetches all of them, which takes a few seconds, and keeps them in `~/.cache/hasheous` (or `$XDG_CACHE_HOME/hasheous`) for a day. `--refresh` fetches them again. `--sources` takes any of `TOSEC`, `MAMEArcade`, `MAMEMess`, `NoIntros`, `Redump`, `WHDLoad`, `RetroAchievements`, and `FBNeo`.
 
