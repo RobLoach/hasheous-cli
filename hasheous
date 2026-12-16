@@ -154,7 +154,7 @@ hasheous_thumb_usage() {
   printf "hasheous thumb - Download a ROM's thumbnail image\n\n"
 
   printf "%s\n" "Usage:"
-  printf "  hasheous thumb TARGET [OPTIONS]\n"
+  printf "  hasheous thumb ROM [OPTIONS]\n"
   printf "  hasheous thumb --help | -h\n"
   echo
 
@@ -164,6 +164,12 @@ hasheous_thumb_usage() {
 
     printf "  %s\n" "--output, -o PATH"
     printf "    File to save the image to, or - for stdout (default: the ROM's file name, or\n    else the game's name, with the image's extension)\n"
+    printf "    %s\n" "Conflicts: --target"
+    echo
+
+    printf "  %s\n" "--target, -t DIR"
+    printf "    Folder to save the image to, under its default name. Created if needed.\n    (default: the current folder)\n"
+    printf "    %s\n" "Conflicts: --output"
     echo
 
     printf "  %s\n" "--force, -f"
@@ -171,7 +177,7 @@ hasheous_thumb_usage() {
     echo
 
     printf "  %s\n" "--type TYPE"
-    printf "    What TARGET is, instead of telling by its length (default: a file if one\n    exists)\n"
+    printf "    What ROM is, instead of telling by its length (default: a file if one\n    exists)\n"
     printf "    %s\n" "Allowed: file, crc, md5, sha1, sha256"
     echo
 
@@ -181,12 +187,13 @@ hasheous_thumb_usage() {
 
     printf "%s\n" "Arguments:"
 
-    printf "  %s\n" "TARGET"
+    printf "  %s\n" "ROM"
     printf "    A ROM file to hash, or a CRC32, MD5, SHA-1, or SHA-256 hash. A .zip must\n    hold one file.\n"
     echo
 
     printf "%s\n" "Examples:"
     printf "  hasheous thumb \"Super Mario World (USA).sfc\"\n"
+    printf "  hasheous thumb \"Super Mario World (USA).sfc\" --target thumbnails\n"
     printf "  hasheous thumb b19ed489 --output smw.jpg\n"
     printf "  hasheous thumb b19ed489 -o - | kitty +kitten icat\n"
     echo
@@ -1099,9 +1106,14 @@ hasheous_lookup_command() {
 
 hasheous_thumb_command() {
 
-  target=${args[target]}
+  target=${args[rom]}
   output=${args[--output]:-}
+  dir=${args[--target]:-}
   type=$(hasheous_target_type "$target")
+
+  if [[ -n $dir && -e $dir && ! -d $dir ]]; then
+    hasheous_fail 2 "not a folder: $dir"
+  fi
 
   json=$(hasheous_api POST "/Lookup/ByHash$(hasheous_query returnFields Attributes)" "$(hasheous_target_body "$target" "$type")")
   name=$(jq -r '.name // "thumbnail"' <<<"$json")
@@ -1122,7 +1134,8 @@ hasheous_thumb_command() {
   fi
 
   # Without --output, name the file after the ROM, or the game for a hash, and
-  # give it the extension the image's contents call for.
+  # give it the extension the image's contents call for. --target sets the
+  # folder it goes in.
   if [[ $type == file || $type == zip ]]; then
     base=${target##*/}
     base=${base%.*}
@@ -1133,6 +1146,13 @@ hasheous_thumb_command() {
   tmp=$(mktemp)
   hasheous_download "${link#/api/v1}" "$tmp"
   output=$base.$(hasheous_image_extension "$tmp")
+  if [[ -n $dir ]]; then
+    if ! mkdir -p "$dir"; then
+      rm -f "$tmp"
+      hasheous_fail 2 "cannot create folder: $dir"
+    fi
+    output=${dir%/}/$output
+  fi
   if [[ -e $output && -z ${args[--force]:-} ]]; then
     rm -f "$tmp"
     hasheous_fail 2 "$output already exists; add --force to replace it"
@@ -1674,12 +1694,34 @@ hasheous_thumb_parse_requirements() {
 
       --output | -o)
 
+        if [[ -n "${args['--target']:-}" ]]; then
+          printf "conflicting options: %s cannot be used with %s\n" "$key" "--target" >&2
+          exit 1
+        fi
+
         if [[ -n ${2+x} ]]; then
           args['--output']="$2"
           shift
           shift
         else
           printf "%s\n" "--output requires an argument: --output, -o PATH" >&2
+          exit 1
+        fi
+        ;;
+
+      --target | -t)
+
+        if [[ -n "${args['--output']:-}" ]]; then
+          printf "conflicting options: %s cannot be used with %s\n" "$key" "--output" >&2
+          exit 1
+        fi
+
+        if [[ -n ${2+x} ]]; then
+          args['--target']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--target requires an argument: --target, -t DIR" >&2
           exit 1
         fi
         ;;
@@ -1707,8 +1749,8 @@ hasheous_thumb_parse_requirements() {
         while [[ $# -gt 0 ]]; do
           key="$1"
 
-          if [[ -z ${args['target']+x} ]]; then
-            args['target']=$1
+          if [[ -z ${args['rom']+x} ]]; then
+            args['rom']=$1
             shift
           else
             printf "invalid argument: %s\n" "$key" >&2
@@ -1726,8 +1768,8 @@ hasheous_thumb_parse_requirements() {
 
       *)
 
-        if [[ -z ${args['target']+x} ]]; then
-          args['target']=$1
+        if [[ -z ${args['rom']+x} ]]; then
+          args['rom']=$1
           shift
         else
           printf "invalid argument: %s\n" "$key" >&2
@@ -1739,8 +1781,8 @@ hasheous_thumb_parse_requirements() {
     esac
   done
 
-  if [[ -z ${args['target']+x} ]]; then
-    printf "missing required argument: TARGET\nusage: hasheous thumb TARGET [OPTIONS]\n" >&2
+  if [[ -z ${args['rom']+x} ]]; then
+    printf "missing required argument: ROM\nusage: hasheous thumb ROM [OPTIONS]\n" >&2
 
     exit 1
   fi
@@ -2724,6 +2766,19 @@ hasheous_thumb_completion() {
         fi
         shift
         completion_blocked_flags["--output"]=1
+        completion_blocked_flags["--target"]=1
+
+        ;;
+      --target | -t)
+        shift
+        if [[ $# -eq 0 ]]; then
+          completion_add_options directories
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--target"]=1
+        completion_blocked_flags["--output"]=1
 
         ;;
       --force | -f)
@@ -2763,6 +2818,7 @@ hasheous_thumb_completion() {
   if [[ $completion_current == -* ]]; then
     completion_flag_candidates --help "$completion_current" --help -h
     completion_flag_candidates --output "$completion_current" --output -o
+    completion_flag_candidates --target "$completion_current" --target -t
     completion_flag_candidates --force "$completion_current" --force -f
     completion_flag_candidates --type "$completion_current" --type
   fi

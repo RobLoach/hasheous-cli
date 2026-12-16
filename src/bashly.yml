@@ -108,7 +108,7 @@ commands:
   help: Download a ROM's thumbnail image
   group: Browse
   args:
-  - name: target
+  - name: rom
     required: true
     help: A ROM file to hash, or a CRC32, MD5, SHA-1, or SHA-256 hash. A .zip must hold one file.
     completions:
@@ -120,15 +120,24 @@ commands:
     help: "File to save the image to, or - for stdout (default: the ROM's file name, or else the game's name, with the image's extension)"
     completions:
       options: [files]
+    conflicts: [--target]
+  - long: --target
+    short: -t
+    arg: dir
+    help: "Folder to save the image to, under its default name. Created if needed. (default: the current folder)"
+    completions:
+      options: [directories]
+    conflicts: [--output]
   - long: --force
     short: -f
     help: Replace the output file if it exists
   - long: --type
     arg: type
-    help: "What TARGET is, instead of telling by its length (default: a file if one exists)"
+    help: "What ROM is, instead of telling by its length (default: a file if one exists)"
     allowed: [file, crc, md5, sha1, sha256]
   examples:
   - hasheous thumb "Super Mario World (USA).sfc"
+  - hasheous thumb "Super Mario World (USA).sfc" --target thumbnails
   - hasheous thumb b19ed489 --output smw.jpg
   - hasheous thumb b19ed489 -o - | kitty +kitten icat
 

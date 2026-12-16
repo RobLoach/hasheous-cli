@@ -187,6 +187,19 @@ describe "thumb"
     approve "hasheous thumb 5d7550788a4d1b47ad81fbbbf5c615a9 -o tmp/jumpman.png" "thumb_output"
     approve "hasheous thumb 5d7550788a4d1b47ad81fbbbf5c615a9 -o - | od -An -c -N4" "thumb_stdout"
 
+  it "saves to a --target folder, creating it"
+    approve "hasheous thumb 5d7550788a4d1b47ad81fbbbf5c615a9 --target tmp/thumbs/c64/" "thumb_target"
+    approve "ls tmp/thumbs/c64" "thumb_target_saved"
+
+  it "won't save to a --target that isn't a folder"
+    touch tmp/not-a-folder
+    approve "hasheous thumb 5d7550788a4d1b47ad81fbbbf5c615a9 -t tmp/not-a-folder" "thumb_target_file"
+    expect_exit_code 2
+
+  it "takes --target or --output, not both"
+    approve "hasheous thumb 5d7550788a4d1b47ad81fbbbf5c615a9 -t tmp -o tmp/x.png" "thumb_target_output"
+    expect_exit_code 1
+
   it "explains a game without a thumbnail"
     approve "hasheous thumb 6e89d59c -o tmp/none.png" "thumb_none"
     expect_exit_code 5
