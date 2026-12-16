@@ -325,6 +325,41 @@ describe "errors"
     approve "HASHEOUS_URL=http://127.0.0.1:1 HASHEOUS_HTTP_CLIENT=curl bash -c 'source ../hasheous; start status'" "error_connect"
     expect_exit_code 6
 
+  it "waits and tries again when Hasheous limits requests"
+    mkdir -p tmp/ratelimit
+    cat >tmp/ratelimit/curl <<'CURL'
+#!/usr/bin/env bash
+# Answers 429 the first $FAKE_LIMITED times, asking to wait $FAKE_WAIT seconds when set,
+# then 200 with an empty object.
+count=$(($(cat tmp/curl-count 2>/dev/null || echo 0) + 1))
+echo "$count" >tmp/curl-count
+while (($#)); do
+  if [[ $1 == -o ]]; then
+    if ((count <= FAKE_LIMITED)); then
+      echo "{\"error\": \"Rate limit exceeded.\"${FAKE_WAIT:+, \"retryAfterSeconds\": $FAKE_WAIT}}" >"$2"
+    else
+      echo '{}' >"$2"
+    fi
+    shift
+  fi
+  shift
+done
+if ((count <= FAKE_LIMITED)); then printf 429; else printf 200; fi
+CURL
+    chmod +x tmp/ratelimit/curl
+    # Runs a command against the stand-in curl, with sleep only saying how
+    # long it would wait.
+    limited() {
+      rm -f tmp/curl-count
+      PATH=$PWD/tmp/ratelimit:$PATH HASHEOUS_HTTP_CLIENT=curl FAKE_LIMITED=$1 FAKE_WAIT=${2:-} bash -c 'source ../hasheous; sleep() { echo "(slept $1s)" >&2; }; start status' 2>&1
+    }
+    approve "limited 2 5" "rate_limit_retry"
+    approve "limited 2" "rate_limit_backoff"
+    approve "limited 9 1" "rate_limit_give_up"
+    expect_exit_code 7
+    approve "limited 1 300" "rate_limit_long_wait"
+    expect_exit_code 7
+
   it "rejects a response that isn't JSON"
     approve "fake_status=200 fake_body='<html>Sign in</html>' hasheous platforms" "error_not_json"
     expect_exit_code 1

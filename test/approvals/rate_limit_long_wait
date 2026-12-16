@@ -1,0 +1,2 @@
+hasheous: HTTP 429: Rate limit exceeded.
+Hasheous limits how many requests can be made. Try again in 300s, or make fewer requests at once.

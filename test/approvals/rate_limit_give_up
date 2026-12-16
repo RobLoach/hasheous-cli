@@ -1,0 +1,8 @@
+hasheous: Hasheous is limiting how many requests can be made; trying again in 1s
+(slept 1s)
+hasheous: Hasheous is limiting how many requests can be made; trying again in 1s
+(slept 1s)
+hasheous: Hasheous is limiting how many requests can be made; trying again in 1s
+(slept 1s)
+hasheous: HTTP 429: Rate limit exceeded.
+Hasheous limits how many requests can be made. Try again in 1s, or make fewer requests at once.

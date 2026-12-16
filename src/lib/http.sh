@@ -57,6 +57,7 @@ hasheous_check_status() {
     000) hasheous_fail 6 "$(hasheous_connect_error)" ;;
     401 | 403) hasheous_fail 4 "$(hasheous_http_error)" ;;
     404) hasheous_fail 5 "$(hasheous_http_error)" ;;
+    429) hasheous_fail 7 "$(hasheous_http_error)" ;;
     *) hasheous_die "$(hasheous_http_error)" ;;
   esac
 }
@@ -87,13 +88,43 @@ hasheous_request() {
 }
 
 ## Send a request with curl or wget, saving the response in TMP/body and
-## sending TMP/request as the body when it exists.
+## sending TMP/request as the body when it exists. When Hasheous answers 429
+## because too many requests were made, this waits as long as it asks, or 2,
+## 4, then 8 seconds, and tries again, up to 3 times. It doesn't wait more
+## than a minute; hasheous_check_status reports the 429 instead.
 ## Usage: hasheous_fetch METHOD URL TMP
 hasheous_fetch() {
-  if [[ $hasheous_http_client == wget ]]; then
-    hasheous_request_wget "$@"
-  else
-    hasheous_request_curl "$@"
+  local attempt wait
+
+  for ((attempt = 1; ; attempt++)); do
+    if [[ $hasheous_http_client == wget ]]; then
+      hasheous_request_wget "$@"
+    else
+      hasheous_request_curl "$@"
+    fi
+
+    if [[ $hasheous_status != 429 ]] || ((attempt > 3)); then
+      return
+    fi
+    wait=$(hasheous_retry_after "$3/body")
+    wait=${wait:-$((2 ** attempt))}
+    if ((wait > 60)); then
+      return
+    fi
+    printf 'hasheous: Hasheous is limiting how many requests can be made; trying again in %ss\n' "$wait" >&2
+    sleep "$wait"
+  done
+}
+
+## Print how many seconds a 429 response in FILE asks to wait, or nothing
+## when it doesn't say.
+## Usage: hasheous_retry_after FILE
+hasheous_retry_after() {
+  local wait
+
+  wait=$(jq -r '.retryAfterSeconds // empty' "$1" 2>/dev/null) || true
+  if [[ $wait =~ ^[0-9]+$ ]]; then
+    echo "$wait"
   fi
 }
 
@@ -164,7 +195,7 @@ hasheous_message() {
 
 ## Describe a failed response, using the server's message when it sent one.
 hasheous_http_error() {
-  local message
+  local message wait
 
   message=$(hasheous_message "$hasheous_body")
   printf 'HTTP %s%s' "$hasheous_status" "${message:+: $message}"
@@ -172,6 +203,10 @@ hasheous_http_error() {
   case $hasheous_status in
     401 | 403) printf '\nCheck that your API key and client API key are correct (hasheous config show).' ;;
     3??) printf '\nThe server redirected the request. Check the URL, e.g. http vs https.' ;;
+    429)
+      wait=$(jq -r '.retryAfterSeconds // empty' <<<"$hasheous_body" 2>/dev/null) || true
+      printf '\nHasheous limits how many requests can be made. Try again%s, or make fewer requests at once.' "${wait:+ in ${wait}s}"
+      ;;
   esac
 }
 

@@ -143,6 +143,10 @@ Commands print aligned tables. Add `--json` (or `-j`) to get JSON, for use with 
 hasheous lookup game.bin --fields Metadata --json | jq -r '.metadata[] | select(.status == "Mapped") | "\(.source) \(.id)"'
 ```
 
+### Rate limits
+
+Hasheous limits how many requests can be made in a minute. When it says to slow down, `hasheous` waits as long as Hasheous asks, up to a minute, and tries again, up to 3 times, saying so on stderr. If that isn't enough, it exits 7.
+
 ### Exit codes
 
 `hasheous` exits with a code that says what went wrong, with the message on stderr:
@@ -156,6 +160,7 @@ hasheous lookup game.bin --fields Metadata --json | jq -r '.metadata[] | select(
 | 4 | Authentication failed (HTTP 401 or 403) |
 | 5 | Not found (HTTP 404), such as a hash that matches nothing |
 | 6 | Could not reach the server, or it timed out |
+| 7 | Hasheous is limiting how many requests can be made (HTTP 429), and still was after waiting and trying again 3 times |
 
 Errors that Bashly catches while reading the command line, such as an unknown option, a missing argument, or a bad `HASHEOUS_*` environment variable, exit 1.
 
