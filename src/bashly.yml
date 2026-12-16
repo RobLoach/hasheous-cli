@@ -1,0 +1,172 @@
+name: hasheous
+help: Command-line client for Hasheous, the ROM hash and metadata database
+version: 0.1.0
+
+dependencies:
+  http_client:
+    command: [curl, wget]
+    help: Install curl or wget
+  jq: Install jq from https://jqlang.org
+
+environment_variables:
+- name: hasheous_url
+  help: "Hasheous server URL (default: https://hasheous.org)"
+  validate: url
+- name: hasheous_api_key
+  help: Hasheous API key. Lookups don't need one.
+- name: hasheous_config
+  help: Path to a YAML config file to use instead of the default locations
+- name: hasheous_http_client
+  help: "HTTP client to use (default: curl if installed, otherwise wget)"
+  allowed: [curl, wget]
+  validate: http_client
+- name: hasheous_timeout
+  help: "Seconds to wait for the server before giving up on a request (default: 30)"
+  validate: positive_integer
+
+flags:
+- long: --url
+  short: -u
+  arg: url
+  help: Hasheous server URL (overrides HASHEOUS_URL and the config file)
+  validate: url
+- long: --api-key
+  short: -k
+  arg: key
+  help: Hasheous API key (overrides HASHEOUS_API_KEY and the config file)
+- long: --config
+  short: -c
+  arg: path
+  help: Config file to read instead of the default locations
+  completions:
+    options: [files]
+
+examples:
+- hasheous lookup "Jumpman Junior (1983)(Epyx).bin"
+- hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9
+- hasheous platforms --page 2
+- hasheous status
+
+footer: |-
+  Settings are resolved in this order: flags, environment variables, config file.
+  Without any, hasheous uses https://hasheous.org with no API key.
+
+  The config file is read from the first of these that exists:
+    ~/.config/hasheous/hasheous-cli.yaml
+    ~/.config/hasheous-cli.yaml
+    ~/.hasheous-cli.yaml
+  When XDG_CONFIG_HOME is set, it replaces ~/.config.
+
+  Save settings with `hasheous config set`, or write the file yourself:
+    url: https://hasheous.org
+    api_key: YOUR_API_KEY
+    timeout: 30
+    http_client: curl
+
+commands:
+- name: lookup
+  help: Identify a ROM by its file or hash
+  group: Browse
+  args:
+  - name: target
+    required: true
+    help: A ROM file to hash, or a CRC32, MD5, SHA-1, or SHA-256 hash
+    completions:
+      options: [files]
+  flags:
+  - long: --sources
+    short: -s
+    arg: list
+    help: Only match signatures from these comma-separated sources, e.g. TOSEC,NoIntros
+  - long: --json
+    short: -j
+    help: Print JSON instead of a summary
+  examples:
+  - hasheous lookup "Jumpman Junior (1983)(Epyx).bin"
+  - hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9
+  - hasheous lookup 6e89d59c --sources TOSEC
+  - hasheous lookup game.bin --json | jq .metadata
+
+- name: platforms
+  help: List the platforms Hasheous knows about
+  group: Browse
+  flags:
+  - long: --page
+    short: -p
+    arg: number
+    help: Page of results to show
+    default: "1"
+    validate: positive_integer
+  - long: --take
+    short: -t
+    arg: number
+    help: Number of results per page
+    default: "20"
+    validate: positive_integer
+  - long: --json
+    short: -j
+    help: Print JSON instead of a table
+  examples:
+  - hasheous platforms
+  - hasheous platforms --take 100 --page 2
+
+- name: status
+  help: Check that the Hasheous server is up
+  group: Browse
+
+- name: api
+  help: Call any Hasheous API endpoint and print the JSON response
+  group: Advanced
+  args:
+  - name: method
+    required: true
+    help: HTTP method
+    allowed: [GET, POST, PUT, PATCH, DELETE]
+  - name: path
+    required: true
+    help: Path relative to /api/v1, e.g. /Lookup/ByHash/md5/HASH
+  flags:
+  - long: --data
+    short: -d
+    arg: json
+    help: JSON request body, @FILE to read it from a file, or - to read stdin
+  examples:
+  - hasheous api GET /Lookup/ByHash/sha1/274ed5c2ea2ddc855f67d4c4e61c9d9b7eb68403
+  - hasheous api GET "/Lookup/Platforms?PageSize=5"
+  - >-
+    hasheous api POST "/Lookup/ByHash?returnFields=Platform" --data '{"crc": "6e89d59c"}'
+
+- name: config
+  help: Inspect the CLI configuration
+  group: Setup
+
+  commands:
+  - name: show
+    help: Show the settings in effect, with the API key masked
+
+  - name: set
+    help: Save a setting to the config file
+    args:
+    - name: key
+      required: true
+      help: Setting to save
+      allowed: [url, api_key, timeout, http_client]
+    - name: value
+      help: Value to save. Leave it out to be prompted, which keeps your API key out of your shell history.
+    examples:
+    - hasheous config set url https://hasheous.org
+    - hasheous config set api_key
+    - hasheous config set timeout 60
+    - pass show hasheous | hasheous config set api_key
+
+- name: completions
+  help: Print a shell completion script
+  group: Setup
+  args:
+  - name: shell
+    help: Shell to print the script for
+    allowed: [bash, zsh]
+    default: bash
+  examples:
+  - source <(hasheous completions bash)
+  - source <(hasheous completions zsh)

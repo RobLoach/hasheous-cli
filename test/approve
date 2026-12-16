@@ -1,0 +1,151 @@
+#!/usr/bin/env bash
+# Tests for hasheous. Run them with: test/approve
+#
+# Each test runs a hasheous command and compares its output with the approved
+# output in test/approvals/. When the output is new or has changed, you see
+# the difference and are asked whether to approve it. In CI, any difference
+# fails the tests.
+cd "$(dirname "$0")"
+source approvals.bash
+
+rm -rf tmp
+mkdir -p tmp/home
+export HOME=$PWD/tmp/home LC_ALL=C
+unset HASHEOUS_URL HASHEOUS_API_KEY HASHEOUS_CONFIG HASHEOUS_TIMEOUT HASHEOUS_HTTP_CLIENT XDG_CONFIG_HOME
+
+# Stands in for hasheous_request: answers API requests from fixtures/ instead
+# of a Hasheous server, and logs them for `sent`. The fixture is named after
+# the path and body, so POST /Lookup/ByHash {"md5":"abc"} reads
+# fixtures/Lookup-ByHash-md5-abc.json. Set fake_status and fake_body to answer
+# with something else.
+# shellcheck disable=SC2034 # hasheous reads the variables this sets
+fake_request() {
+  local fixture=${2#/}${3:+-$3}
+  fixture=${fixture//[^a-zA-Z0-9]/-}
+  while [[ $fixture == *--* ]]; do
+    fixture=${fixture//--/-}
+  done
+  fixture=fixtures/${fixture%-}.json
+
+  echo "$1 $2${3:+ $3}" >>tmp/requests
+  hasheous_error=""
+  if [[ -n ${fake_status:-} ]]; then
+    hasheous_status=$fake_status hasheous_body=${fake_body:-}
+  elif [[ -f $fixture ]]; then
+    hasheous_status=200 hasheous_body=$(<"$fixture")
+  else
+    hasheous_status=404 hasheous_body='"The provided hash was not found in any signature database."'
+  fi
+}
+export -f fake_request
+
+# Run a hasheous command with fake_request in place of hasheous_request,
+# showing stderr in the output and the home directory as ~. Each command gets
+# its own bash, because approvals.bash runs commands where set -e is ignored,
+# and hasheous relies on it to stop at errors.
+hasheous() {
+  : >tmp/requests
+  bash -c 'source ../hasheous; hasheous_request() { fake_request "$@"; }; start "$@"' hasheous "$@" 2>&1 | sed "s|$HOME|~|g"
+  return "${PIPESTATUS[0]}"
+}
+
+# Print the API requests the last hasheous command made.
+sent() {
+  cat tmp/requests
+}
+
+describe "config"
+  it "uses hasheous.org without any settings"
+    approve "hasheous config show"
+
+  it "saves settings to a file only you can read"
+    approve "hasheous config set url https://hasheous.example.com"
+    approve "echo abcd1234efgh | hasheous config set api_key"
+    approve "cat ~/.config/hasheous/hasheous-cli.yaml" "config_file"
+    approve "ls -l ~/.config/hasheous/hasheous-cli.yaml | cut -c1-10" "config_file_permissions"
+    approve "hasheous config show" "config_show_saved"
+
+  it "prefers flags, then environment variables, to the config file"
+    approve "HASHEOUS_URL=https://env.example hasheous -u https://flag.example config show"
+
+  it "rejects a bad value"
+    approve "hasheous config set url ftp://hasheous.example.com"
+    expect_exit_code 2
+
+  it "shows the settings, then fails, when the config file has a bad value"
+    echo "timeout: soon" >>~/.config/hasheous/hasheous-cli.yaml
+    approve "hasheous config show" "config_show_bad_value"
+    expect_exit_code 3
+
+rm ~/.config/hasheous/hasheous-cli.yaml
+
+describe "lookup"
+  it "looks up an MD5 hash"
+    approve "hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9"
+
+  it "tells hashes apart by length, and lowercases them"
+    hasheous lookup 6E89D59C >/dev/null || true
+    approve "sent" "sent_lookup_crc"
+    hasheous lookup 274ed5c2ea2ddc855f67d4c4e61c9d9b7eb68403 >/dev/null || true
+    approve "sent" "sent_lookup_sha1"
+
+  it "hashes a file"
+    printf 'hasheous test rom\n' >tmp/rom.bin
+    hasheous lookup tmp/rom.bin >/dev/null || true
+    approve "sent" "sent_lookup_file"
+
+  it "passes --sources along"
+    hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9 --sources TOSEC,NoIntros >/dev/null || true
+    approve "sent" "sent_lookup_sources"
+
+  it "prints JSON"
+    approve "hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9 --json | jq -c '{id, name}'" "lookup_json"
+
+  it "explains a hash that matches nothing"
+    approve "hasheous lookup 00000000000000000000000000000000"
+    expect_exit_code 5
+
+  it "rejects something that is neither a file nor a hash"
+    approve "hasheous lookup missing.bin"
+    expect_exit_code 2
+    approve "hasheous lookup tmp" "lookup_directory"
+    expect_exit_code 2
+
+describe "commands"
+  it "lists platforms"
+    approve "hasheous platforms --take 3"
+
+  it "checks the server"
+    approve "hasheous status"
+
+  it "calls any endpoint"
+    approve "hasheous api GET '/api/v1/Lookup/Platforms?PageNumber=1&PageSize=3' | jq -c '.objects[] | {id, name}'" "api_get"
+
+  it "rejects a body that isn't JSON"
+    approve "hasheous api POST /Lookup/ByHash --data nope" "api_bad_data"
+    expect_exit_code 2
+
+describe "errors"
+  it "explains a rejected API key"
+    approve "fake_status=401 fake_body='' hasheous status" "error_api_key"
+    expect_exit_code 4
+
+  it "explains a bad request"
+    approve "fake_status=400 fake_body='\"Invalid source type provided: Bogus\"' hasheous lookup 6e89d59c -s Bogus" "error_bad_request"
+    expect_exit_code 1
+
+  it "explains a server it cannot reach"
+    allow_diff ": Failed to connect.*"
+    approve "HASHEOUS_URL=http://127.0.0.1:1 HASHEOUS_HTTP_CLIENT=curl bash -c 'source ../hasheous; start status'" "error_connect"
+    expect_exit_code 6
+
+  it "rejects a response that isn't JSON"
+    approve "fake_status=200 fake_body='<html>Sign in</html>' hasheous platforms" "error_not_json"
+    expect_exit_code 1
+
+  it "rejects BusyBox wget"
+    mkdir -p tmp/busybox
+    printf '#!/bin/sh\necho "BusyBox v1.36.1 multi-call binary." >&2\nexit 1\n' >tmp/busybox/wget
+    chmod +x tmp/busybox/wget
+    approve "PATH=\$PWD/tmp/busybox:\$PATH HASHEOUS_HTTP_CLIENT=wget hasheous status" "error_busybox_wget"
+    expect_exit_code 1

@@ -1,0 +1,168 @@
+# hasheous-cli
+
+[hasheous-cli](https://github.com/robloach/hasheous-cli) is a command-line client for [Hasheous](https://hasheous.org), the database of ROM hashes and game metadata. Identify ROMs by their file or hash, directly from your terminal.
+
+```console
+$ hasheous lookup "Jumpman Junior (1983)(Epyx).bin"
+Name:         Jumpman Junior
+Platform:     Commodore 64
+Publisher:    Epyx
+Year:         1983
+ROM:          Jumpman Junior (1983)(Epyx).bin
+Size:         16384
+Signature:    TOSEC
+Hasheous ID:  13633
+
+SOURCE       ID       LINK
+IGDB         12296    https://www.igdb.com/games/jumpman-junior
+TheGamesDb   24326    https://thegamesdb.net/game.php?id=24326
+```
+
+## Requirements
+
+- Bash 4.2+
+- `curl` or GNU `wget` 1.15+ (BusyBox wget is not supported)
+- [`jq`](https://jqlang.org)
+- `md5sum` and `sha1sum`, or `md5` and `shasum` on macOS, to look up files
+
+## Installation
+
+Download [`hasheous`](https://github.com/robloach/hasheous-cli/blob/HEAD/hasheous) into a folder on your `PATH`, such as `~/.local/bin`:
+
+```bash
+curl -fsSL --create-dirs -o ~/.local/bin/hasheous https://raw.githubusercontent.com/robloach/hasheous-cli/HEAD/hasheous
+chmod +x ~/.local/bin/hasheous
+```
+
+Or by cloning the repository:
+
+```bash
+git clone https://github.com/robloach/hasheous-cli.git
+install -m 755 hasheous-cli/hasheous ~/.local/bin/hasheous
+```
+
+## Configuration
+
+`hasheous` works out of the box against [hasheous.org](https://hasheous.org), and lookups need no API key. To use another server, or set an API key, create `~/.config/hasheous-cli.yaml`, following the example in [`.hasheous-cli.example.yaml`](.hasheous-cli.example.yaml):
+
+```yaml
+url: https://hasheous.org
+api_key: YOUR_API_KEY
+```
+
+Alternatively, you can set it by using hasheous yourself:
+
+```bash
+hasheous config set url https://hasheous.org
+hasheous config set api_key
+```
+
+The configuration can be found in the following paths:
+
+1. `~/.config/hasheous/hasheous-cli.yaml`
+2. `~/.config/hasheous-cli.yaml`
+3. `~/.hasheous-cli.yaml`
+
+`XDG_CONFIG_HOME` is also considered above.
+
+### Environment Variables
+
+| Setting | Flag | Environment variable | Config key |
+|---|---|---|---|
+| Server URL | `-u`, `--url` | `HASHEOUS_URL` | `url` (default `https://hasheous.org`) |
+| API key | `-k`, `--api-key` | `HASHEOUS_API_KEY` | `api_key` |
+| Config file | `-c`, `--config` | `HASHEOUS_CONFIG` | |
+| Request timeout | | `HASHEOUS_TIMEOUT` | `timeout` (seconds, default 30) |
+| HTTP client | | `HASHEOUS_HTTP_CLIENT` | `http_client` (`curl` or `wget`) |
+
+The `--url`, `--api-key`, and `--config` flags go before the command:
+
+```bash
+hasheous -u https://hasheous.example.com status
+```
+
+Verify configuration with `hasheous config show`.
+
+## Usage
+
+Run `hasheous --help`, or `hasheous COMMAND --help` for any command, to see all options.
+
+```bash
+hasheous lookup game.bin                                   # hash a ROM file and look it up
+hasheous lookup 6e89d59c                                   # CRC32
+hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9           # MD5
+hasheous lookup 274ed5c2ea2ddc855f67d4c4e61c9d9b7eb68403   # SHA-1
+hasheous lookup game.bin --sources TOSEC,NoIntros          # only match these DATs
+hasheous platforms                                         # platforms Hasheous knows about
+hasheous platforms --take 100 --page 2
+hasheous status                                            # check that the server is up
+```
+
+`lookup` takes a file, which it hashes with MD5 and SHA-1, or a hash, whose type it tells by its length. `--sources` takes any of `TOSEC`, `MAMEArcade`, `MAMEMess`, `NoIntros`, `Redump`, `WHDLoad`, `RetroAchievements`, and `FBNeo`.
+
+### Other endpoints
+
+The [Hasheous API](https://hasheous.org/swagger/index.html) has more endpoints. `hasheous api` allows querying them and responding with JSON:
+
+```bash
+hasheous api GET /Lookup/ByHash/sha1/274ed5c2ea2ddc855f67d4c4e61c9d9b7eb68403
+hasheous api GET "/Lookup/Platforms?PageSize=5"
+hasheous api POST "/Lookup/ByHash?returnFields=Platform" --data '{"crc": "6e89d59c"}'
+echo '{"crc": "6e89d59c"}' | hasheous api POST /Lookup/ByHash --data -
+```
+
+### JSON
+
+Commands print aligned tables. Add `--json` (or `-j`) to get JSON, for use with `jq`:
+
+```bash
+# The IGDB ID of a ROM.
+hasheous lookup game.bin --json | jq -r '.metadata[] | select(.source == "IGDB") | .id'
+```
+
+### Exit codes
+
+`hasheous` exits with a code that says what went wrong, with the message on stderr:
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Success |
+| 1 | Any other error, such as a server error or a response that isn't JSON |
+| 2 | Usage error, such as something that is neither a file nor a hash |
+| 3 | Configuration error: a config file that is missing, unreadable, or has a bad value |
+| 4 | Authentication failed (HTTP 401 or 403) |
+| 5 | Not found (HTTP 404), such as a hash that matches nothing |
+| 6 | Could not reach the server, or it timed out |
+
+Errors that Bashly catches while reading the command line, such as an unknown option, a missing argument, or a bad `HASHEOUS_*` environment variable, exit 1.
+
+## AI agents
+
+[`skills/hasheous`](skills/hasheous/SKILL.md) is an [Agent Skill](https://agentskills.io) that teaches AI agents how to use `hasheous`.
+
+```
+Install the Agent SKILL in this repository: https://github.com/robloach/hasheous-cli
+```
+
+### Tab completion (Optional)
+
+To get tab completion, add one of these lines to your shell's startup file:
+
+```bash
+source <(hasheous completions bash)  # ~/.bashrc
+source <(hasheous completions zsh)   # ~/.zshrc, after compinit
+```
+
+## Development
+
+`hasheous` is generated by [Bashly](https://bashly.dev). Don't edit the `hasheous` script directly; edit the files in `src/` and regenerate it:
+
+```bash
+bashly generate   # settings.yml makes this the production build
+shellcheck hasheous test/approve
+test/approve
+```
+
+## License
+
+[MIT](LICENSE)
