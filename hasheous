@@ -22,7 +22,7 @@ hasheous_usage() {
 
   printf "%s\n" "Browse Commands:"
   printf "  %s   Identify a ROM by its file or hash\n" "lookup     "
-  printf "  %s   Search TheGamesDB for games by title, listing their TheGamesDB IDs. Needs a client API key.\n" "search     "
+  printf "  %s   Search TheGamesDB for games by title, through Hasheous, listing their TheGamesDB IDs. Needs a Hasheous client API key.\n" "search     "
   printf "  %s   Download a ROM's thumbnail image\n" "thumb      "
   printf "  %s   List the platforms Hasheous knows about\n" "platforms  "
   printf "  %s   Check that the Hasheous server is up\n" "status     "
@@ -48,7 +48,7 @@ hasheous_usage() {
     echo
 
     printf "  %s\n" "--client-api-key KEY"
-    printf "    Hasheous client API key (overrides HASHEOUS_CLIENT_API_KEY and the config\n    file)\n"
+    printf "    Hasheous client API key for a registered app, not a TheGamesDB key\n    (overrides HASHEOUS_CLIENT_API_KEY and the config file)\n"
     echo
 
     printf "  %s\n" "--config, -c PATH"
@@ -73,7 +73,7 @@ hasheous_usage() {
     echo
 
     printf "  %s\n" "HASHEOUS_CLIENT_API_KEY"
-    printf "    Hasheous client API key, from an app registered on hasheous.org. Only search\n    needs one.\n"
+    printf "    Hasheous client API key, from an app registered on hasheous.org (not a\n    TheGamesDB or IGDB key). Only search needs one.\n"
     echo
 
     printf "  %s\n" "HASHEOUS_CONFIG"
@@ -166,7 +166,7 @@ hasheous_lookup_usage() {
 }
 
 hasheous_search_usage() {
-  printf "hasheous search - Search TheGamesDB for games by title, listing their TheGamesDB IDs. Needs a client API key.\n\n"
+  printf "hasheous search - Search TheGamesDB for games by title, through Hasheous, listing their TheGamesDB IDs. Needs a Hasheous client API key.\n\n"
 
   printf "%s\n" "Usage:"
   printf "  hasheous search TITLE [OPTIONS]\n"
@@ -1333,7 +1333,7 @@ hasheous_lookup_command() {
 hasheous_search_command() {
 
   if [[ -z $hasheous_client_api_key ]]; then
-    hasheous_fail 3 "search needs a client API key. Create one for an app registered on hasheous.org, under its Client API Keys, then run: hasheous config set client_api_key"
+    hasheous_fail 3 "search needs a Hasheous client API key, which Hasheous gives to registered apps; a TheGamesDB key won't work. Create one on hasheous.org, under an app's Client API Keys, then run: hasheous config set client_api_key"
   fi
 
   platforms=""

@@ -22,7 +22,8 @@
 # API key. Lookups don't need one.
 # api_key: YOUR_API_KEY
 
-# Client API key, from an app registered on hasheous.org. Only search needs one.
+# Hasheous client API key, from an app registered on hasheous.org, under its
+# Client API Keys. It isn't a TheGamesDB or IGDB key. Only search needs one.
 # client_api_key: YOUR_CLIENT_API_KEY
 
 # Seconds to wait before giving up on server requests. Default: 30.

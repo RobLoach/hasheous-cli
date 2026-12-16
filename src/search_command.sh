@@ -1,5 +1,5 @@
 if [[ -z $hasheous_client_api_key ]]; then
-  hasheous_fail 3 "search needs a client API key. Create one for an app registered on hasheous.org, under its Client API Keys, then run: hasheous config set client_api_key"
+  hasheous_fail 3 "search needs a Hasheous client API key, which Hasheous gives to registered apps; a TheGamesDB key won't work. Create one on hasheous.org, under an app's Client API Keys, then run: hasheous config set client_api_key"
 fi
 
 platforms=""
