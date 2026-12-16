@@ -101,10 +101,13 @@ hasheous lookup game.bin --fields Platform,Metadata --json # only return these f
 hasheous lookup deadbeef --type crc                        # a hash, even if a file has that name
 hasheous platforms                                         # platforms Hasheous knows about
 hasheous platforms --take 100 --page 2
+hasheous platforms nintendo                                # platforms whose name contains this
 hasheous status                                            # check that the server is up
 ```
 
-`lookup` takes a file, which it hashes with MD5 and SHA-1 (and CRC32, when `crc32` or `gzip` is installed), or a hash, whose type it tells by its length. With `unzip` installed, a `.zip` has each file inside it looked up instead. `--sources` takes any of `TOSEC`, `MAMEArcade`, `MAMEMess`, `NoIntros`, `Redump`, `WHDLoad`, `RetroAchievements`, and `FBNeo`.
+`lookup` takes a file, which it hashes with MD5 and SHA-1 (and CRC32, when `crc32` or `gzip` is installed), or a hash, whose type it tells by its length. With `unzip` installed, a `.zip` has each file inside it looked up instead.
+
+`platforms NAME` lists the platforms whose name contains `NAME`, ignoring case. Hasheous can't search platforms itself, so this fetches all of them, which takes a few seconds. `--sources` takes any of `TOSEC`, `MAMEArcade`, `MAMEMess`, `NoIntros`, `Redump`, `WHDLoad`, `RetroAchievements`, and `FBNeo`.
 
 ### Other endpoints
 

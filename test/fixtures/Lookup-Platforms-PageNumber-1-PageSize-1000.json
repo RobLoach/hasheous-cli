@@ -1,0 +1,122 @@
+{
+  "objects": [
+    {
+      "id": 64,
+      "objectType": "Platform",
+      "metadata": [
+        {
+          "objectType": "Platform",
+          "id": "4",
+          "immutableId": "4",
+          "status": "Mapped",
+          "matchMethod": "ManualByAdmin",
+          "source": "IGDB",
+          "link": "https://www.igdb.com/platforms/n64",
+          "lastSearch": "2024-04-29T04:12:37",
+          "nextSearch": "2024-05-29T04:12:37",
+          "winningVoteCount": 0,
+          "totalVoteCount": 0,
+          "winningVotePercent": 0
+        },
+        {
+          "objectType": "Platform",
+          "id": "3",
+          "immutableId": "3",
+          "status": "Mapped",
+          "matchMethod": "ManualByAdmin",
+          "source": "TheGamesDb",
+          "link": "https://thegamesdb.net/platform.php?id=3",
+          "lastSearch": "2026-09-21T06:29:57",
+          "nextSearch": "2027-06-11T06:29:57",
+          "winningVoteCount": 0,
+          "totalVoteCount": 0,
+          "winningVotePercent": 0
+        }
+      ],
+      "createdDate": "2024-04-29T04:12:37",
+      "updatedDate": "2026-10-21T01:56:32",
+      "name": "Nintendo 64",
+      "isBlockedFromMatching": false
+    },
+    {
+      "id": 65,
+      "objectType": "Platform",
+      "metadata": [
+        {
+          "objectType": "Platform",
+          "id": "416",
+          "immutableId": "416",
+          "status": "Mapped",
+          "matchMethod": "ManualByAdmin",
+          "source": "IGDB",
+          "link": "https://www.igdb.com/platforms/64dd",
+          "lastSearch": "2024-04-29T04:13:27",
+          "nextSearch": "2024-05-29T04:13:27",
+          "winningVoteCount": 0,
+          "totalVoteCount": 0,
+          "winningVotePercent": 0
+        },
+        {
+          "objectType": "Platform",
+          "id": "",
+          "immutableId": "",
+          "status": "NotMapped",
+          "matchMethod": "NoMatch",
+          "source": "TheGamesDb",
+          "link": "",
+          "lastSearch": "2026-10-27T20:47:58",
+          "nextSearch": "2027-01-13T20:47:58",
+          "winningVoteCount": 0,
+          "totalVoteCount": 0,
+          "winningVotePercent": 0
+        }
+      ],
+      "createdDate": "2024-04-29T04:13:27",
+      "updatedDate": "2026-10-27T20:48:00",
+      "name": "Nintendo 64DD",
+      "isBlockedFromMatching": false
+    },
+    {
+      "id": 68,
+      "objectType": "Platform",
+      "metadata": [
+        {
+          "objectType": "Platform",
+          "id": "18",
+          "immutableId": "18",
+          "status": "Mapped",
+          "matchMethod": "ManualByAdmin",
+          "source": "IGDB",
+          "link": "https://www.igdb.com/platforms/nes",
+          "lastSearch": "2024-04-29T04:15:22",
+          "nextSearch": "2024-05-29T04:15:22",
+          "winningVoteCount": 0,
+          "totalVoteCount": 0,
+          "winningVotePercent": 0
+        },
+        {
+          "objectType": "Platform",
+          "id": "7",
+          "immutableId": "7",
+          "status": "Mapped",
+          "matchMethod": "ManualByAdmin",
+          "source": "TheGamesDb",
+          "link": "https://thegamesdb.net/platform.php?id=7",
+          "lastSearch": "2024-12-12T01:24:04",
+          "nextSearch": "2025-01-12T01:24:04",
+          "winningVoteCount": 0,
+          "totalVoteCount": 0,
+          "winningVotePercent": 0
+        }
+      ],
+      "createdDate": "2024-04-29T04:15:22",
+      "updatedDate": "2026-10-21T01:56:09",
+      "name": "Nintendo Entertainment System",
+      "isBlockedFromMatching": false
+    }
+  ],
+  "count": 677,
+  "pageNumber": 1,
+  "pageSize": 1000,
+  "totalPages": 2
+}

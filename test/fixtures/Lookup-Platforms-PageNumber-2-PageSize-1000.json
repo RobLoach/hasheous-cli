@@ -1,0 +1,56 @@
+{
+  "objects": [
+    {
+      "id": 1,
+      "objectType": "Platform",
+      "metadata": [
+        {
+          "objectType": "Platform",
+          "id": "15",
+          "immutableId": "15",
+          "status": "Mapped",
+          "matchMethod": "ManualByAdmin",
+          "source": "IGDB",
+          "link": "https://www.igdb.com/platforms/c64",
+          "lastSearch": "2024-04-28T13:35:39",
+          "nextSearch": "2024-05-28T13:35:39",
+          "winningVoteCount": 0,
+          "totalVoteCount": 0,
+          "winningVotePercent": 0
+        }
+      ],
+      "createdDate": "2024-04-28T13:35:39",
+      "updatedDate": "2026-05-24T16:04:23",
+      "name": "Commodore 64",
+      "isBlockedFromMatching": false
+    },
+    {
+      "id": 73,
+      "objectType": "Platform",
+      "metadata": [
+        {
+          "objectType": "Platform",
+          "id": "21",
+          "immutableId": "21",
+          "status": "Mapped",
+          "matchMethod": "ManualByAdmin",
+          "source": "IGDB",
+          "link": "https://www.igdb.com/platforms/ngc",
+          "lastSearch": "2024-04-29T04:21:06",
+          "nextSearch": "2024-05-29T04:21:06",
+          "winningVoteCount": 0,
+          "totalVoteCount": 0,
+          "winningVotePercent": 0
+        }
+      ],
+      "createdDate": "2024-04-29T04:21:06",
+      "updatedDate": "2026-09-21T06:30:02",
+      "name": "Nintendo GameCube",
+      "isBlockedFromMatching": false
+    }
+  ],
+  "count": 677,
+  "pageNumber": 2,
+  "pageSize": 1000,
+  "totalPages": 2
+}
