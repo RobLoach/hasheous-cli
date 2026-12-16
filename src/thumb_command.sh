@@ -1,0 +1,40 @@
+target=${args[target]}
+output=${args[--output]:-}
+type=$(hasheous_target_type "$target")
+
+json=$(hasheous_api POST "/Lookup/ByHash$(hasheous_query returnFields Attributes)" "$(hasheous_target_body "$target" "$type")")
+name=$(jq -r '.name // "thumbnail"' <<<"$json")
+link=$(jq -r 'first(.attributes[]? | select(.attributeType == "ImageId" and .link != null) | .link) // empty' <<<"$json")
+if [[ -z $link ]]; then
+  hasheous_fail 5 "no thumbnail for $name"
+fi
+
+if [[ -n $output ]]; then
+  if [[ $output != - && -e $output && -z ${args[--force]:-} ]]; then
+    hasheous_fail 2 "$output already exists; add --force to replace it"
+  fi
+  hasheous_download "${link#/api/v1}" "$output"
+  if [[ $output != - ]]; then
+    echo "Saved the thumbnail for $name to $output"
+  fi
+  return
+fi
+
+# Without --output, name the file after the ROM, or the game for a hash, and
+# give it the extension the image's contents call for.
+if [[ $type == file || $type == zip ]]; then
+  base=${target##*/}
+  base=${base%.*}
+else
+  base=${name//\//-}
+fi
+
+tmp=$(mktemp)
+hasheous_download "${link#/api/v1}" "$tmp"
+output=$base.$(hasheous_image_extension "$tmp")
+if [[ -e $output && -z ${args[--force]:-} ]]; then
+  rm -f "$tmp"
+  hasheous_fail 2 "$output already exists; add --force to replace it"
+fi
+mv "$tmp" "$output"
+echo "Saved the thumbnail for $name to $output"
