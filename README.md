@@ -114,7 +114,7 @@ hasheous status                                            # check that the serv
 
 `thumb` saves the image Hasheous has for a ROM, usually its box art. It's named after the ROM file, or the game's name for a hash, with the image's extension, in the current folder, or the folder given with `--target` (created if needed). It won't replace a file unless you add `--force`, and `--output -` writes it to stdout. `--source thegamesdb` gets an image from TheGamesDB instead, picked with `--image`: `boxart` (the front, by default), `fanart`, `screenshot`, `clearlogo`, `banner`, or `titlescreen`.
 
-`platforms NAME` lists the platforms whose name contains `NAME`, ignoring case. Hasheous can't search platforms itself, so this fetches all of them, which takes a few seconds. `--sources` takes any of `TOSEC`, `MAMEArcade`, `MAMEMess`, `NoIntros`, `Redump`, `WHDLoad`, `RetroAchievements`, and `FBNeo`.
+`platforms NAME` lists the platforms whose name contains `NAME`, ignoring case. Hasheous can't search platforms itself, so this fetches all of them, which takes a few seconds, and keeps them in `~/.cache/hasheous` (or `$XDG_CACHE_HOME/hasheous`) for a day. `--refresh` fetches them again. `--sources` takes any of `TOSEC`, `MAMEArcade`, `MAMEMess`, `NoIntros`, `Redump`, `WHDLoad`, `RetroAchievements`, and `FBNeo`.
 
 ### Other endpoints
 

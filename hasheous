@@ -232,6 +232,10 @@ hasheous_platforms_usage() {
 
     printf "%s\n" "Options:"
 
+    printf "  %s\n" "--refresh, -r"
+    printf "    With NAME, fetch the platforms again instead of using the cache\n"
+    echo
+
     printf "  %s\n" "--page, -p NUMBER"
     printf "    Page of results to show\n"
     printf "    %s\n" "Default: 1"
@@ -253,7 +257,7 @@ hasheous_platforms_usage() {
     printf "%s\n" "Arguments:"
 
     printf "  %s\n" "NAME"
-    printf "    Only list platforms whose name contains this, ignoring case\n"
+    printf "    Only list platforms whose name contains this, ignoring case. The platforms\n    are cached for a day.\n"
     echo
 
     printf "%s\n" "Examples:"
@@ -1059,10 +1063,25 @@ JQ
 }
 
 hasheous_platforms_all() {
+  local cache platforms
+
+  cache=$(hasheous_cache_file platforms)
+  if [[ -z ${args[--refresh]:-} && -n $(find "$cache" -mmin -1440 2>/dev/null) ]] && jq -e 'type == "array"' "$cache" >/dev/null 2>&1; then
+    cat "$cache"
+    return
+  fi
+
+  # Exit explicitly: set -e doesn't apply in the command substitutions this
+  # runs in, and a pipe would hide the failure.
+  platforms=$(hasheous_platforms_fetch) || exit
+  hasheous_cache_write "$cache" <<<"$platforms"
+}
+
+hasheous_platforms_fetch() {
   local json platforms="[]" page=1 pages
 
   while :; do
-    json=$(hasheous_api GET "/Lookup/Platforms$(hasheous_query PageNumber "$page" PageSize 1000)")
+    json=$(hasheous_api GET "/Lookup/Platforms$(hasheous_query PageNumber "$page" PageSize 1000)") || exit
     # Through stdin, as the JSON is too big for a command line argument.
     platforms=$(printf '%s\n%s\n' "$platforms" "$json" | jq -cs '.[0] + .[1].objects')
     pages=$(jq -r '.totalPages // 1' <<<"$json")
@@ -1073,6 +1092,23 @@ hasheous_platforms_all() {
   done
 
   printf '%s\n' "$platforms"
+}
+
+hasheous_cache_file() {
+  local server=${hasheous_url#*://}
+
+  printf '%s/hasheous/%s/%s.json\n' "${XDG_CACHE_HOME:-$HOME/.cache}" "${server//[^a-zA-Z0-9.-]/_}" "$1"
+}
+
+hasheous_cache_write() {
+  local file=$1 data
+
+  data=$(cat)
+  [[ -n $data ]] || return
+  printf '%s\n' "$data"
+  if mkdir -p "$(dirname "$file")" 2>/dev/null && printf '%s\n' "$data" >"$file.tmp" 2>/dev/null; then
+    mv "$file.tmp" "$file" 2>/dev/null || rm -f "$file.tmp"
+  fi
 }
 
 hasheous_target_type() {
@@ -1296,14 +1332,15 @@ hasheous_platforms_command() {
   else
     # Hasheous can't search platforms, so fetch them all and filter them here,
     # then page through the matches.
-    json=$(hasheous_platforms_all | jq -c --arg name "${name,,}" --argjson page "${args[--page]}" --argjson take "${args[--take]}" '
+    platforms=$(hasheous_platforms_all)
+    json=$(jq -c --arg name "${name,,}" --argjson page "${args[--page]}" --argjson take "${args[--take]}" '
       map(select(.name // "" | ascii_downcase | contains($name))) as $matches
       | {
           objects: $matches[($page - 1) * $take:$page * $take],
           count: ($matches | length),
           pageNumber: $page,
           totalPages: ((($matches | length) + $take - 1) / $take | floor)
-        }')
+        }' <<<"$platforms")
   fi
 
   hasheous_table "$json" '
@@ -1995,6 +2032,12 @@ hasheous_platforms_parse_requirements() {
   while [[ $# -gt 0 ]]; do
     key="$1"
     case "$key" in
+
+      --refresh | -r)
+
+        args['--refresh']=1
+        shift
+        ;;
 
       --page | -p)
 
@@ -3067,6 +3110,11 @@ hasheous_platforms_completion() {
         completion_blocked_flags["--help"]=1
         shift
         ;;
+      --refresh | -r)
+        completion_blocked_flags["--refresh"]=1
+
+        shift
+        ;;
       --page | -p)
         shift
         if [[ $# -eq 0 ]]; then
@@ -3105,6 +3153,7 @@ hasheous_platforms_completion() {
 
   if [[ $completion_current == -* ]]; then
     completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --refresh "$completion_current" --refresh -r
     completion_flag_candidates --page "$completion_current" --page -p
     completion_flag_candidates --take "$completion_current" --take -t
     completion_flag_candidates --json "$completion_current" --json -j
