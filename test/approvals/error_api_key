@@ -1,2 +1,2 @@
 hasheous: HTTP 401
-Check that your API key is correct (hasheous config show).
+Check that your API key and client API key are correct (hasheous config show).

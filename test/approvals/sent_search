@@ -1,0 +1,1 @@
+GET /MetadataProxy/TheGamesDB/Games/ByGameName?name=super%20mario%20world&include=platform&page=1

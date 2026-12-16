@@ -1,0 +1,3 @@
+GET /Lookup/Platforms?PageNumber=1&PageSize=1000
+GET /Lookup/Platforms?PageNumber=2&PageSize=1000
+GET /MetadataProxy/TheGamesDB/Games/ByGameName?name=super%20mario%20world&filter=3&include=platform&page=1

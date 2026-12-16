@@ -21,3 +21,19 @@ hasheous_thegamesdb_image() {
 
   echo "/MetadataProxy/TheGamesDB/Images/original/$file"
 }
+
+## Print the TheGamesDB IDs, comma-separated, of the platforms whose name
+## contains NAME, or exit with an error when none do.
+## Usage: hasheous_thegamesdb_platforms NAME
+hasheous_thegamesdb_platforms() {
+  local platforms ids
+
+  platforms=$(hasheous_platforms_all)
+  ids=$(jq -r --arg name "${1,,}" "$(hasheous_jq_defs)"'
+    [.[] | select(.name // "" | ascii_downcase | contains($name)) | mapped[] | select(.source == "TheGamesDb") | .id]
+    | unique | join(",")' <<<"$platforms")
+  if [[ -z $ids ]]; then
+    hasheous_fail 5 "no platform in TheGamesDB matches: $1"
+  fi
+  echo "$ids"
+}

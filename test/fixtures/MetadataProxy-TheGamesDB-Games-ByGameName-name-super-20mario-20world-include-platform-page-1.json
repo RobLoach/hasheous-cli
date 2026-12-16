@@ -1,0 +1,21 @@
+{
+  "code": 200,
+  "status": "Success",
+  "data": {
+    "count": 3,
+    "games": [
+      {"id": 136, "game_title": "Super Mario World", "release_date": "1990-11-21", "platform": 6},
+      {"id": 9823, "game_title": "Super Mario World: Super Mario Advance 2", "release_date": "2001-12-14", "platform": 5},
+      {"id": 4512, "game_title": "Super Mario World 2: Yoshi's Island", "release_date": null, "platform": 999}
+    ]
+  },
+  "include": {
+    "platform": {
+      "data": {
+        "6": {"id": 6, "name": "Super Nintendo (SNES)", "alias": "super-nintendo-snes"},
+        "5": {"id": 5, "name": "Nintendo Game Boy Advance", "alias": "nintendo-gameboy-advance"}
+      }
+    }
+  },
+  "pages": {"previous": null, "current": 1, "next": "https://api.thegamesdb.net/v1.1/Games/ByGameName?page=2"}
+}
