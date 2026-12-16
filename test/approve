@@ -154,6 +154,16 @@ describe "commands"
   it "lists platforms"
     approve "hasheous platforms --take 3"
 
+  it "finds platforms by name, across every page"
+    approve "hasheous platforms NINTENDO"
+    approve "sent" "sent_platforms_name"
+
+  it "pages through the platforms it finds"
+    approve "hasheous platforms nintendo --take 2 --page 2"
+
+  it "says when no platform matches"
+    approve "hasheous platforms atari"
+
   it "checks the server"
     approve "hasheous status"
 

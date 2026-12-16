@@ -153,7 +153,7 @@ hasheous_platforms_usage() {
   printf "hasheous platforms - List the platforms Hasheous knows about\n\n"
 
   printf "%s\n" "Usage:"
-  printf "  hasheous platforms [OPTIONS]\n"
+  printf "  hasheous platforms [NAME] [OPTIONS]\n"
   printf "  hasheous platforms --help | -h\n"
   echo
 
@@ -179,9 +179,16 @@ hasheous_platforms_usage() {
     printf "    Show this help\n"
     echo
 
+    printf "%s\n" "Arguments:"
+
+    printf "  %s\n" "NAME"
+    printf "    Only list platforms whose name contains this, ignoring case\n"
+    echo
+
     printf "%s\n" "Examples:"
     printf "  hasheous platforms\n"
     printf "  hasheous platforms --take 100 --page 2\n"
+    printf "  hasheous platforms nintendo\n"
     echo
 
   fi
@@ -867,6 +874,23 @@ def page_footer:
 JQ
 }
 
+hasheous_platforms_all() {
+  local json platforms="[]" page=1 pages
+
+  while :; do
+    json=$(hasheous_api GET "/Lookup/Platforms$(hasheous_query PageNumber "$page" PageSize 1000)")
+    # Through stdin, as the JSON is too big for a command line argument.
+    platforms=$(printf '%s\n%s\n' "$platforms" "$json" | jq -cs '.[0] + .[1].objects')
+    pages=$(jq -r '.totalPages // 1' <<<"$json")
+    if ((page >= pages)); then
+      break
+    fi
+    page=$((page + 1))
+  done
+
+  printf '%s\n' "$platforms"
+}
+
 validate_fields() {
   local field fields
 
@@ -964,9 +988,25 @@ hasheous_lookup_command() {
 
 hasheous_platforms_command() {
 
-  json=$(hasheous_api GET "/Lookup/Platforms$(hasheous_query PageNumber "${args[--page]}" PageSize "${args[--take]}")")
+  name=${args[name]:-}
+
+  if [[ -z $name ]]; then
+    json=$(hasheous_api GET "/Lookup/Platforms$(hasheous_query PageNumber "${args[--page]}" PageSize "${args[--take]}")")
+  else
+    # Hasheous can't search platforms, so fetch them all and filter them here,
+    # then page through the matches.
+    json=$(hasheous_platforms_all | jq -c --arg name "${name,,}" --argjson page "${args[--page]}" --argjson take "${args[--take]}" '
+      map(select(.name // "" | ascii_downcase | contains($name))) as $matches
+      | {
+          objects: $matches[($page - 1) * $take:$page * $take],
+          count: ($matches | length),
+          pageNumber: $page,
+          totalPages: ((($matches | length) + $take - 1) / $take | floor)
+        }')
+  fi
+
   hasheous_table "$json" '
-    ["ID", "NAME", "METADATA"],
+    if (.objects | length) > 0 then ["ID", "NAME", "METADATA"] else empty end,
     (.objects[] | [.id, .name, sources])'
   hasheous_footer "$json" page_footer
 
@@ -1504,8 +1544,13 @@ hasheous_platforms_parse_requirements() {
         while [[ $# -gt 0 ]]; do
           key="$1"
 
-          printf "invalid argument: %s\n" "$key" >&2
-          exit 1
+          if [[ -z ${args['name']+x} ]]; then
+            args['name']=$1
+            shift
+          else
+            printf "invalid argument: %s\n" "$key" >&2
+            exit 1
+          fi
 
         done
         break
@@ -1518,8 +1563,13 @@ hasheous_platforms_parse_requirements() {
 
       *)
 
-        printf "invalid argument: %s\n" "$key" >&2
-        exit 1
+        if [[ -z ${args['name']+x} ]]; then
+          args['name']=$1
+          shift
+        else
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+        fi
 
         ;;
 
@@ -2383,6 +2433,7 @@ hasheous_lookup_completion() {
 
 hasheous_platforms_completion() {
   local completion_current="$1"
+  local completion_arg_index=0
   shift
 
   while [[ $# -gt 0 ]]; do
@@ -2417,7 +2468,12 @@ hasheous_platforms_completion() {
         shift
         ;;
       *)
-        return
+        if [[ $completion_arg_index -ge 1 ]]; then
+          return
+        fi
+        completion_arg_index=$((completion_arg_index + 1))
+        shift
+
         ;;
     esac
   done
