@@ -1,0 +1,45 @@
+name: Test
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+
+      - name: Install Bashly
+        run: gem install bashly --version 2.0.0
+
+      - name: Check that hasheous is generated from src/
+        run: |
+          bashly generate
+          git diff --exit-code || {
+            echo "::error::hasheous is out of date. Run bashly generate and commit the result."
+            exit 1
+          }
+
+      - name: Check that the skill version matches hasheous
+        run: |
+          cli=$(sed -n 's/^version: //p' src/bashly.yml)
+          skill=$(sed -n 's/^  version: "\(.*\)"$/\1/p' skills/hasheous/SKILL.md)
+          [[ $cli == "$skill" ]] || {
+            echo "::error::skills/hasheous/SKILL.md is version $skill but hasheous is $cli."
+            exit 1
+          }
+
+      - name: ShellCheck
+        run: shellcheck hasheous test/approve
+
+      - name: Test
+        run: test/approve

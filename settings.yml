@@ -1,0 +1,8 @@
+# Bashly settings. Anything not set here uses Bashly's default.
+# See https://bashly.dev/usage/settings/
+
+completions: bash,zsh
+env: production
+
+# Let the tests source hasheous to load its functions without running it.
+enable_sourcing: always

@@ -1,0 +1,29 @@
+# Hasheous-CLI: https://github.com/robloach/hasheous-cli
+#
+# hasheous works without a config file, using https://hasheous.org. To change
+# that, copy this file to one of these locations and fill in your own values:
+#
+#   ~/.config/hasheous/hasheous-cli.yaml
+#   ~/.config/hasheous-cli.yaml
+#   ~/.hasheous-cli.yaml
+#
+# Or let hasheous write the file for you:
+#
+#   hasheous config set url https://hasheous.org
+#   hasheous config set api_key
+#
+# Environment variables (HASHEOUS_URL, HASHEOUS_API_KEY, HASHEOUS_TIMEOUT, and
+# HASHEOUS_HTTP_CLIENT) override this file. Keep comments on their own lines;
+# a comment after a value becomes part of the value.
+
+# Hasheous server URL. Default: https://hasheous.org.
+# url: https://hasheous.org
+
+# API key. Lookups don't need one.
+# api_key: YOUR_API_KEY
+
+# Seconds to wait before giving up on server requests. Default: 30.
+# timeout: 30
+
+# HTTP client to use: curl or wget. Default: curl, if available.
+# http_client: curl

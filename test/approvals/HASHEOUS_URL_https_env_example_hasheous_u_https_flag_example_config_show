@@ -1,0 +1,5 @@
+Config file:  ~/.config/hasheous/hasheous-cli.yaml
+URL:          https://flag.example
+API key:      abcd...efgh
+Timeout:      30s
+HTTP client:  curl
