@@ -1,14 +1,32 @@
 ## Look up the hashes in BODY, a JSON object for /Lookup/ByHash, and print
-## what Hasheous knows about them, the JSON response when --json is set, or
-## only one metadata ID with --id.
-## Usage: hasheous_lookup BODY
+## the JSON response. When nothing matches, run COMMAND, if given, for the
+## hashes without the ROM's header, and try those.
+## Usage: hasheous_find QUERY BODY [COMMAND...]
+hasheous_find() {
+  local query=$1 body=$2
+  shift 2
+
+  hasheous_request POST "/Lookup/ByHash$query" "$body"
+  if [[ $hasheous_status == 404 ]] && (($# > 0)); then
+    body=$("$@")
+    if [[ -n $body ]]; then
+      hasheous_request POST "/Lookup/ByHash$query" "$body"
+    fi
+  fi
+  hasheous_response
+}
+
+## Look up the hashes in BODY, like hasheous_find, and print what Hasheous
+## knows about them, the JSON response when --json is set, or only one
+## metadata ID with --id.
+## Usage: hasheous_lookup BODY [COMMAND...]
 hasheous_lookup() {
   local json query id
 
   # Return on failure explicitly: hasheous_lookup_zip runs this where set -e
   # doesn't apply.
   query=$(hasheous_query returnSources "${args[--sources]:-}" returnFields "${args[--fields]:-}")
-  json=$(hasheous_api POST "/Lookup/ByHash$query" "$1") || return
+  json=$(hasheous_find "$query" "$@") || return
 
   if [[ -n ${args[--id]:-} ]]; then
     id=$(jq -r --arg source "${args[--id],,}" "$(hasheous_jq_defs) first(mapped[] | select(.source | ascii_downcase == \$source) | .id) // empty" <<<"$json")
@@ -55,7 +73,7 @@ hasheous_lookup_zip() {
     hasheous_fail 2 "no files found in zip: $zip"
   fi
   if ((${#entries[@]} == 1)); then
-    hasheous_lookup "$(hasheous_zip_entry_hashes "$zip" "${entries[0]#*$'\t'}" "${entries[0]%%$'\t'*}")"
+    hasheous_lookup "$(hasheous_zip_entry_hashes "$zip" "${entries[0]#*$'\t'}" "${entries[0]%%$'\t'*}")" hasheous_headerless_body "$zip" "${entries[0]#*$'\t'}"
     return
   fi
 
@@ -67,7 +85,7 @@ hasheous_lookup_zip() {
       echo "==> $name <=="
     fi
     first=""
-    (hasheous_lookup "$(hasheous_zip_entry_hashes "$zip" "$name" "$crc")") || status=$?
+    (hasheous_lookup "$(hasheous_zip_entry_hashes "$zip" "$name" "$crc")" hasheous_headerless_body "$zip" "$name") || status=$?
   done
 
   if ((status != 0)); then

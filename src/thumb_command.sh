@@ -7,7 +7,7 @@ if [[ -n $dir && -e $dir && ! -d $dir ]]; then
   hasheous_fail 2 "not a folder: $dir"
 fi
 
-json=$(hasheous_api POST "/Lookup/ByHash$(hasheous_query returnFields Attributes)" "$(hasheous_target_body "$target" "$type")")
+json=$(hasheous_find "$(hasheous_query returnFields Attributes)" "$(hasheous_target_body "$target" "$type")" hasheous_target_headerless "$target" "$type")
 name=$(jq -r '.name // "thumbnail"' <<<"$json")
 link=$(jq -r 'first(.attributes[]? | select(.attributeType == "ImageId" and .link != null) | .link) // empty' <<<"$json")
 if [[ -z $link ]]; then

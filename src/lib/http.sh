@@ -4,6 +4,12 @@
 ## Usage: hasheous_api METHOD PATH [JSON_BODY]
 hasheous_api() {
   hasheous_request "$@"
+  hasheous_response
+}
+
+## Print the JSON body of the last hasheous_request, or exit with an error
+## like hasheous_api's.
+hasheous_response() {
   hasheous_check_status
 
   if [[ -z $hasheous_body ]]; then
