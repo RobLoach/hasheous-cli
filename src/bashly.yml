@@ -91,16 +91,21 @@ commands:
     short: -i
     arg: source
     help: Print only the ROM's ID in this metadata source, e.g. IGDB or TheGamesDb
-    conflicts: [--json]
+    conflicts: [--json, --description]
+  - long: --description
+    short: -d
+    help: Print only the game's description, which Hasheous writes with AI
+    conflicts: [--json, --id]
   - long: --json
     short: -j
     help: Print JSON instead of a summary
-    conflicts: [--id]
+    conflicts: [--id, --description]
   examples:
   - hasheous lookup "Jumpman Junior (1983)(Epyx).bin"
   - hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9
   - hasheous lookup 6e89d59c --sources TOSEC
   - hasheous lookup game.bin --id IGDB
+  - hasheous lookup game.bin --description
   - hasheous lookup game.bin --fields Platform,Metadata --json
   - hasheous lookup deadbeef --type crc
 

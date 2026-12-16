@@ -17,11 +17,11 @@ hasheous_find() {
 }
 
 ## Look up the hashes in BODY, like hasheous_find, and print what Hasheous
-## knows about them, the JSON response when --json is set, or only one
-## metadata ID with --id.
+## knows about them, the JSON response when --json is set, only one metadata
+## ID with --id, or only the description with --description.
 ## Usage: hasheous_lookup BODY [COMMAND...]
 hasheous_lookup() {
-  local json query id
+  local json query id description
 
   # Return on failure explicitly: hasheous_lookup_zip runs this where set -e
   # doesn't apply.
@@ -34,6 +34,15 @@ hasheous_lookup() {
       hasheous_fail 5 "no ${args[--id]} ID for $(jq -r '.name // "this ROM"' <<<"$json")"
     fi
     echo "$id"
+    return
+  fi
+
+  if [[ -n ${args[--description]:-} ]]; then
+    description=$(jq -r 'first(.attributes[]? | select(.attributeName == "AIDescription") | .value) // empty' <<<"$json")
+    if [[ -z $description ]]; then
+      hasheous_fail 5 "no description for $(jq -r '.name // "this ROM"' <<<"$json")"
+    fi
+    printf '%s\n' "$description"
     return
   fi
 
