@@ -120,12 +120,17 @@ hasheous_lookup_usage() {
 
     printf "  %s\n" "--id, -i SOURCE"
     printf "    Print only the ROM's ID in this metadata source, e.g. IGDB or TheGamesDb\n"
-    printf "    %s\n" "Conflicts: --json"
+    printf "    %s\n" "Conflicts: --json, --description"
+    echo
+
+    printf "  %s\n" "--description, -d"
+    printf "    Print only the game's description, which Hasheous writes with AI\n"
+    printf "    %s\n" "Conflicts: --json, --id"
     echo
 
     printf "  %s\n" "--json, -j"
     printf "    Print JSON instead of a summary\n"
-    printf "    %s\n" "Conflicts: --id"
+    printf "    %s\n" "Conflicts: --id, --description"
     echo
 
     printf "  %s\n" "--help, -h"
@@ -143,6 +148,7 @@ hasheous_lookup_usage() {
     printf "  hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9\n"
     printf "  hasheous lookup 6e89d59c --sources TOSEC\n"
     printf "  hasheous lookup game.bin --id IGDB\n"
+    printf "  hasheous lookup game.bin --description\n"
     printf "  hasheous lookup game.bin --fields Platform,Metadata --json\n"
     printf "  hasheous lookup deadbeef --type crc\n"
     echo
@@ -911,7 +917,7 @@ hasheous_find() {
 }
 
 hasheous_lookup() {
-  local json query id
+  local json query id description
 
   # Return on failure explicitly: hasheous_lookup_zip runs this where set -e
   # doesn't apply.
@@ -924,6 +930,15 @@ hasheous_lookup() {
       hasheous_fail 5 "no ${args[--id]} ID for $(jq -r '.name // "this ROM"' <<<"$json")"
     fi
     echo "$id"
+    return
+  fi
+
+  if [[ -n ${args[--description]:-} ]]; then
+    description=$(jq -r 'first(.attributes[]? | select(.attributeName == "AIDescription") | .value) // empty' <<<"$json")
+    if [[ -z $description ]]; then
+      hasheous_fail 5 "no description for $(jq -r '.name // "this ROM"' <<<"$json")"
+    fi
+    printf '%s\n' "$description"
     return
   fi
 
@@ -1693,10 +1708,12 @@ hasheous_lookup_parse_requirements() {
 
       --id | -i)
 
-        if [[ -n "${args['--json']:-}" ]]; then
-          printf "conflicting options: %s cannot be used with %s\n" "$key" "--json" >&2
-          exit 1
-        fi
+        for conflict in --json --description; do
+          if [[ -n "${args[$conflict]:-}" ]]; then
+            printf "conflicting options: %s cannot be used with %s\n" "$key" "$conflict" >&2
+            exit 1
+          fi
+        done
 
         if [[ -n ${2+x} ]]; then
           args['--id']="$2"
@@ -1708,12 +1725,27 @@ hasheous_lookup_parse_requirements() {
         fi
         ;;
 
+      --description | -d)
+
+        for conflict in --json --id; do
+          if [[ -n "${args[$conflict]:-}" ]]; then
+            printf "conflicting options: %s cannot be used with %s\n" "$key" "$conflict" >&2
+            exit 1
+          fi
+        done
+
+        args['--description']=1
+        shift
+        ;;
+
       --json | -j)
 
-        if [[ -n "${args['--id']:-}" ]]; then
-          printf "conflicting options: %s cannot be used with %s\n" "$key" "--id" >&2
-          exit 1
-        fi
+        for conflict in --id --description; do
+          if [[ -n "${args[$conflict]:-}" ]]; then
+            printf "conflicting options: %s cannot be used with %s\n" "$key" "$conflict" >&2
+            exit 1
+          fi
+        done
 
         args['--json']=1
         shift
@@ -2853,11 +2885,20 @@ hasheous_lookup_completion() {
         shift
         completion_blocked_flags["--id"]=1
         completion_blocked_flags["--json"]=1
+        completion_blocked_flags["--description"]=1
 
+        ;;
+      --description | -d)
+        completion_blocked_flags["--description"]=1
+        completion_blocked_flags["--json"]=1
+        completion_blocked_flags["--id"]=1
+
+        shift
         ;;
       --json | -j)
         completion_blocked_flags["--json"]=1
         completion_blocked_flags["--id"]=1
+        completion_blocked_flags["--description"]=1
 
         shift
         ;;
@@ -2878,6 +2919,7 @@ hasheous_lookup_completion() {
     completion_flag_candidates --sources "$completion_current" --sources -s
     completion_flag_candidates --fields "$completion_current" --fields -f
     completion_flag_candidates --id "$completion_current" --id -i
+    completion_flag_candidates --description "$completion_current" --description -d
     completion_flag_candidates --json "$completion_current" --json -j
   fi
 

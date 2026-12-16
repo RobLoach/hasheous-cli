@@ -97,6 +97,7 @@ hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9           # MD5
 hasheous lookup 274ed5c2ea2ddc855f67d4c4e61c9d9b7eb68403   # SHA-1
 hasheous lookup game.bin --sources TOSEC,NoIntros          # only match these DATs
 hasheous lookup game.bin --id IGDB                         # print only the IGDB ID
+hasheous lookup game.bin --description                     # print only its description
 hasheous lookup game.bin --fields Platform,Metadata --json # only return these fields
 hasheous lookup deadbeef --type crc                        # a hash, even if a file has that name
 hasheous thumb game.bin                                    # save its thumbnail as game.jpg

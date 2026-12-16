@@ -162,6 +162,11 @@ describe "lookup"
     approve "hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9 --id Steam" "lookup_id_missing"
     expect_exit_code 5
 
+  it "prints only the description"
+    approve "fake_status=200 fake_body='{\"name\": \"Jumpman Junior\", \"attributes\": [{\"attributeName\": \"AIDescription\", \"value\": \"Defuse every bomb.\"}]}' hasheous lookup 6e89d59c --description" "lookup_description"
+    approve "hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9 --description" "lookup_description_missing"
+    expect_exit_code 5
+
   it "takes the hash type from --type"
     hasheous lookup 5D7550788A4D1B47AD81FBBBF5C615A9 --type md5 >/dev/null || true
     approve "sent" "sent_lookup_type"
