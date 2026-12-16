@@ -84,7 +84,7 @@ hasheous_config_validate() {
 ## when it doesn't exist; hasheous_config_check reports that.
 hasheous_config_locate() {
   local explicit=${args[--config]:-${HASHEOUS_CONFIG:-}}
-  local candidate
+  local candidate candidates
 
   hasheous_config_file=""
   if [[ -n $explicit ]]; then
@@ -92,12 +92,16 @@ hasheous_config_locate() {
     return
   fi
 
-  while IFS= read -r candidate; do
+  # Read every candidate before checking them. Returning from a loop that
+  # reads hasheous_config_candidates directly can leave its printf writing
+  # to a closed pipe, which prints "Broken pipe" to stderr.
+  mapfile -t candidates < <(hasheous_config_candidates)
+  for candidate in "${candidates[@]}"; do
     if [[ -f $candidate ]]; then
       hasheous_config_file=$candidate
       return
     fi
-  done < <(hasheous_config_candidates)
+  done
 }
 
 ## Print the default config file locations, in the order they are searched.
