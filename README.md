@@ -69,14 +69,16 @@ The configuration can be found in the following paths:
 
 ### Environment Variables
 
-| Setting | Flag | Environment variable | Config key |
+| Config key | Flag | Environment variable | What it is |
 |---|---|---|---|
-| Server URL | `-u`, `--url` | `HASHEOUS_URL` | `url` (default `https://hasheous.org`) |
-| API key | `-k`, `--api-key` | `HASHEOUS_API_KEY` | `api_key` |
-| Client API key | `--client-api-key` | `HASHEOUS_CLIENT_API_KEY` | `client_api_key` (a Hasheous key for registered apps; only `search` needs it) |
-| Config file | `-c`, `--config` | `HASHEOUS_CONFIG` | |
-| Request timeout | | `HASHEOUS_TIMEOUT` | `timeout` (seconds, default 30) |
-| HTTP client | | `HASHEOUS_HTTP_CLIENT` | `http_client` (`curl` or `wget`) |
+| `url` | `-u`, `--url` | `HASHEOUS_URL` | Hasheous server URL. Default: `https://hasheous.org` |
+| `api_key` | `-k`, `--api-key` | `HASHEOUS_API_KEY` | Your own Hasheous API key, sent as `X-API-Key`, which hasheous.org calls your Submission API Key. It says who you are, for submitting to Hasheous, such as voting on a match. Lookups, `thumb`, and `search` don't need it. |
+| `client_api_key` | `--client-api-key` | `HASHEOUS_CLIENT_API_KEY` | An app's Hasheous client API key, sent as `X-Client-API-Key`. It says which program is asking, and `search` needs it. Create one on hasheous.org, under an app's Client API Keys. It isn't the same as `api_key`, and a TheGamesDB or IGDB key won't work. |
+| `timeout` | | `HASHEOUS_TIMEOUT` | Seconds to wait for each request. Default: 30 |
+| `http_client` | | `HASHEOUS_HTTP_CLIENT` | `curl` or `wget`. Default: `curl`, if it's installed |
+| | `-c`, `--config` | `HASHEOUS_CONFIG` | Config file to read instead of the default locations |
+
+`hasheous config set --help` lists these too.
 
 The `--url`, `--api-key`, and `--config` flags go before the command:
 

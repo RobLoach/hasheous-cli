@@ -13,7 +13,7 @@ environment_variables:
   help: "Hasheous server URL (default: https://hasheous.org)"
   validate: url
 - name: hasheous_api_key
-  help: Hasheous API key. Lookups don't need one.
+  help: Your Hasheous API key, called the Submission API Key on hasheous.org. Lookups don't need one.
 - name: hasheous_client_api_key
   help: Hasheous client API key, from an app registered on hasheous.org (not a TheGamesDB or IGDB key). Only search needs one.
 - name: hasheous_config
@@ -248,10 +248,12 @@ commands:
 - name: config
   help: Inspect the CLI configuration
   group: Setup
+  footer: Run `hasheous config set --help` for what each setting does.
 
   commands:
   - name: show
-    help: Show the settings in effect, with the API key masked
+    help: Show the settings in effect, with the API keys masked
+    footer: Run `hasheous config set --help` for what each setting does.
 
   - name: set
     help: Save a setting to the config file
@@ -268,6 +270,33 @@ commands:
     - hasheous config set client_api_key
     - hasheous config set timeout 60
     - pass show hasheous | hasheous config set api_key
+    footer: |-
+      Settings:
+        url             Hasheous server URL. Default: https://hasheous.org
+                        Environment variable: HASHEOUS_URL
+
+        api_key         Your own Hasheous API key, sent as X-API-Key, which
+                        hasheous.org calls your Submission API Key. It says
+                        who you are, for submitting to Hasheous, such as
+                        voting on a match. Lookups, thumb, and search don't
+                        need it.
+                        Environment variable: HASHEOUS_API_KEY
+
+        client_api_key  An app's Hasheous client API key, sent as
+                        X-Client-API-Key. It says which program is asking, and
+                        search needs it. Create one on hasheous.org, under an
+                        app's Client API Keys. It isn't the same as api_key,
+                        and a TheGamesDB or IGDB key won't work.
+                        Environment variable: HASHEOUS_CLIENT_API_KEY
+
+        timeout         Seconds to wait for each request. Default: 30
+                        Environment variable: HASHEOUS_TIMEOUT
+
+        http_client     curl or wget. Default: curl, if it's installed
+                        Environment variable: HASHEOUS_HTTP_CLIENT
+
+      Environment variables, and the --url, --api-key, and --client-api-key
+      flags, override the config file.
 
 - name: completions
   help: Print a shell completion script

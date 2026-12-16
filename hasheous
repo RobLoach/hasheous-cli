@@ -69,7 +69,7 @@ hasheous_usage() {
     echo
 
     printf "  %s\n" "HASHEOUS_API_KEY"
-    printf "    Hasheous API key. Lookups don't need one.\n"
+    printf "    Your Hasheous API key, called the Submission API Key on hasheous.org.\n    Lookups don't need one.\n"
     echo
 
     printf "  %s\n" "HASHEOUS_CLIENT_API_KEY"
@@ -389,7 +389,7 @@ hasheous_config_usage() {
   echo
 
   printf "%s\n" "Commands:"
-  printf "  %s   Show the settings in effect, with the API key masked\n" "show"
+  printf "  %s   Show the settings in effect, with the API keys masked\n" "show"
   printf "  %s   Save a setting to the config file\n" "set "
   echo
 
@@ -401,11 +401,14 @@ hasheous_config_usage() {
     printf "    Show this help\n"
     echo
 
+    printf "Run \`hasheous config set --help\` for what each setting does.\n"
+    echo
+
   fi
 }
 
 hasheous_config_show_usage() {
-  printf "hasheous config show - Show the settings in effect, with the API key masked\n\n"
+  printf "hasheous config show - Show the settings in effect, with the API keys masked\n\n"
 
   printf "%s\n" "Usage:"
   printf "  hasheous config show\n"
@@ -418,6 +421,9 @@ hasheous_config_show_usage() {
 
     printf "  %s\n" "--help, -h"
     printf "    Show this help\n"
+    echo
+
+    printf "Run \`hasheous config set --help\` for what each setting does.\n"
     echo
 
   fi
@@ -456,6 +462,9 @@ hasheous_config_set_usage() {
     printf "  hasheous config set client_api_key\n"
     printf "  hasheous config set timeout 60\n"
     printf "  pass show hasheous | hasheous config set api_key\n"
+    echo
+
+    printf "Settings:\n  url             Hasheous server URL. Default: https://hasheous.org\n                  Environment variable: HASHEOUS_URL\n\n  api_key         Your own Hasheous API key, sent as X-API-Key, which\n                  hasheous.org calls your Submission API Key. It says\n                  who you are, for submitting to Hasheous, such as\n                  voting on a match. Lookups, thumb, and search don't\n                  need it.\n                  Environment variable: HASHEOUS_API_KEY\n\n  client_api_key  An app's Hasheous client API key, sent as\n                  X-Client-API-Key. It says which program is asking, and\n                  search needs it. Create one on hasheous.org, under an\n                  app's Client API Keys. It isn't the same as api_key,\n                  and a TheGamesDB or IGDB key won't work.\n                  Environment variable: HASHEOUS_CLIENT_API_KEY\n\n  timeout         Seconds to wait for each request. Default: 30\n                  Environment variable: HASHEOUS_TIMEOUT\n\n  http_client     curl or wget. Default: curl, if it's installed\n                  Environment variable: HASHEOUS_HTTP_CLIENT\n\nEnvironment variables, and the --url, --api-key, and --client-api-key\nflags, override the config file.\n"
     echo
 
   fi
