@@ -119,7 +119,7 @@ hasheous_lookup_usage() {
     printf "%s\n" "Arguments:"
 
     printf "  %s\n" "TARGET"
-    printf "    A ROM file to hash, or a CRC32, MD5, SHA-1, or SHA-256 hash\n"
+    printf "    A ROM file to hash, or a CRC32, MD5, SHA-1, or SHA-256 hash. With unzip\n    installed, each file in a .zip is looked up.\n"
     echo
 
     printf "%s\n" "Examples:"
@@ -521,33 +521,74 @@ hasheous_hash_type() {
 }
 
 hasheous_file_hashes() {
-  local md5 sha1 crc=""
+  hasheous_hashes_json "$(hasheous_md5 <"$1")" "$(hasheous_sha1 <"$1")" "$(hasheous_crc32 "$1")"
+}
+
+hasheous_hashes_json() {
+  jq -cn --arg md5 "$1" --arg sha1 "$2" --arg crc "${3:-}" \
+    '{md5: $md5, sha1: $sha1} + (if $crc == "" then {} else {crc: $crc} end)'
+}
+
+hasheous_md5() {
+  local hash
 
   if command -v md5sum >/dev/null 2>&1; then
-    md5=$(md5sum <"$1")
+    hash=$(md5sum)
   elif command -v md5 >/dev/null 2>&1; then
-    md5=$(md5 -q <"$1")
+    hash=$(md5 -q)
   else
     hasheous_die "md5sum or md5 is needed to hash files"
   fi
+  echo "${hash%% *}"
+}
+
+hasheous_sha1() {
+  local hash
 
   if command -v sha1sum >/dev/null 2>&1; then
-    sha1=$(sha1sum <"$1")
+    hash=$(sha1sum)
   elif command -v shasum >/dev/null 2>&1; then
-    sha1=$(shasum -a 1 <"$1")
+    hash=$(shasum -a 1)
   else
     hasheous_die "sha1sum or shasum is needed to hash files"
   fi
+  echo "${hash%% *}"
+}
+
+hasheous_crc32() {
+  local crc="" bytes
 
   # crc32 only reads files, and exits 0 even when it fails, so check what it
   # printed instead.
   if command -v crc32 >/dev/null 2>&1; then
     crc=$(crc32 "$1" 2>/dev/null) || true
-    [[ $crc =~ ^[[:xdigit:]]{8}$ ]] || crc=""
   fi
+  if [[ ! $crc =~ ^[[:xdigit:]]{8}$ ]] && command -v gzip >/dev/null 2>&1; then
+    read -r -a bytes < <(gzip -c <"$1" | tail -c 8 | od -An -tx1 -N4)
+    crc=${bytes[3]:-}${bytes[2]:-}${bytes[1]:-}${bytes[0]:-}
+  fi
+  if [[ $crc =~ ^[[:xdigit:]]{8}$ ]]; then
+    echo "${crc,,}"
+  fi
+}
 
-  jq -cn --arg md5 "${md5%% *}" --arg sha1 "${sha1%% *}" --arg crc "${crc,,}" \
-    '{md5: $md5, sha1: $sha1} + (if $crc == "" then {} else {crc: $crc} end)'
+hasheous_zip_entries() {
+  local length method crc name
+
+  unzip -v "$1" 2>/dev/null | while read -r length method _ _ _ _ crc name; do
+    if [[ $length =~ ^[0-9]+$ && $crc =~ ^[[:xdigit:]]{8}$ && -n $name && $name != */ ]]; then
+      printf '%s\t%s\n' "${crc,,}" "$name"
+    fi
+  done
+}
+
+hasheous_zip_entry_hashes() {
+  local pattern
+
+  # unzip treats the name as a wildcard pattern, so escape [ ] * ? and \.
+  # shellcheck disable=SC2001 # Bash before 5.2 cannot put the match in a ${//} replacement
+  pattern=$(sed 's/[][*?\\]/\\&/g' <<<"$2")
+  hasheous_hashes_json "$(unzip -p "$1" "$pattern" | hasheous_md5)" "$(unzip -p "$1" "$pattern" | hasheous_sha1)" "$3"
 }
 
 hasheous_api() {
@@ -676,6 +717,65 @@ hasheous_query() {
   printf '%s' "$query"
 }
 
+hasheous_lookup() {
+  local json
+
+  # Return on failure explicitly: hasheous_lookup_zip runs this where set -e
+  # doesn't apply.
+  json=$(hasheous_api POST "/Lookup/ByHash$(hasheous_query returnSources "${args[--sources]:-}")" "$1") || return
+
+  if [[ -n ${args[--json]:-} ]]; then
+    jq . <<<"$json"
+    return
+  fi
+
+  hasheous_table "$json" '
+    ["Name:", .name],
+    ["Platform:", .platform.name],
+    ["Publisher:", .publisher.name],
+    ["Year:", .signature.game.year],
+    ["ROM:", .signature.rom.name],
+    ["Size:", .signature.rom.size],
+    ["Signature:", .signature.rom.signatureSource],
+    ["Hasheous ID:", .id]'
+
+  if jq -e "$(hasheous_jq_defs) mapped | length > 0" >/dev/null <<<"$json"; then
+    echo
+    hasheous_table "$json" '
+      ["SOURCE", "ID", "LINK"],
+      (mapped[] | [.source, .id, .link])'
+  fi
+}
+
+hasheous_lookup_zip() {
+  local zip=$1 entry crc name status=0 first=1
+  local entries=()
+
+  mapfile -t entries < <(hasheous_zip_entries "$zip")
+  if ((${#entries[@]} == 0)); then
+    hasheous_fail 2 "no files found in zip: $zip"
+  fi
+  if ((${#entries[@]} == 1)); then
+    hasheous_lookup "$(hasheous_zip_entry_hashes "$zip" "${entries[0]#*$'\t'}" "${entries[0]%%$'\t'*}")"
+    return
+  fi
+
+  for entry in "${entries[@]}"; do
+    crc=${entry%%$'\t'*}
+    name=${entry#*$'\t'}
+    if [[ -z ${args[--json]:-} ]]; then
+      [[ -n $first ]] || echo
+      echo "==> $name <=="
+    fi
+    first=""
+    (hasheous_lookup "$(hasheous_zip_entry_hashes "$zip" "$name" "$crc")") || status=$?
+  done
+
+  if ((status != 0)); then
+    exit "$status"
+  fi
+}
+
 hasheous_die() {
   hasheous_fail 1 "$*"
 }
@@ -791,37 +891,17 @@ hasheous_lookup_command() {
 
   if [[ -f $target ]]; then
     [[ -r $target ]] || hasheous_fail 2 "cannot read file: $target"
-    body=$(hasheous_file_hashes "$target")
+    if [[ ${target,,} == *.zip ]] && command -v unzip >/dev/null 2>&1; then
+      hasheous_lookup_zip "$target"
+    else
+      hasheous_lookup "$(hasheous_file_hashes "$target")"
+    fi
   elif [[ $target =~ ^[[:xdigit:]]+$ ]] && type=$(hasheous_hash_type "$target"); then
-    body=$(jq -cn --arg type "$type" --arg hash "${target,,}" '{($type): $hash}')
+    hasheous_lookup "$(jq -cn --arg type "$type" --arg hash "${target,,}" '{($type): $hash}')"
   elif [[ -e $target ]]; then
     hasheous_fail 2 "not a file: $target"
   else
     hasheous_fail 2 "file not found, and not a CRC32, MD5, SHA-1, or SHA-256 hash: $target"
-  fi
-
-  json=$(hasheous_api POST "/Lookup/ByHash$(hasheous_query returnSources "${args[--sources]:-}")" "$body")
-
-  if [[ -n ${args[--json]:-} ]]; then
-    jq . <<<"$json"
-    return
-  fi
-
-  hasheous_table "$json" '
-    ["Name:", .name],
-    ["Platform:", .platform.name],
-    ["Publisher:", .publisher.name],
-    ["Year:", .signature.game.year],
-    ["ROM:", .signature.rom.name],
-    ["Size:", .signature.rom.size],
-    ["Signature:", .signature.rom.signatureSource],
-    ["Hasheous ID:", .id]'
-
-  if jq -e "$(hasheous_jq_defs) mapped | length > 0" >/dev/null <<<"$json"; then
-    echo
-    hasheous_table "$json" '
-      ["SOURCE", "ID", "LINK"],
-      (mapped[] | [.source, .id, .link])'
   fi
 
 }

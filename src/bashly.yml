@@ -70,7 +70,7 @@ commands:
   args:
   - name: target
     required: true
-    help: A ROM file to hash, or a CRC32, MD5, SHA-1, or SHA-256 hash
+    help: A ROM file to hash, or a CRC32, MD5, SHA-1, or SHA-256 hash. With unzip installed, each file in a .zip is looked up.
     completions:
       options: [files]
   flags:
