@@ -5,7 +5,7 @@ hasheous_die() {
 
 ## Print an error message to stderr and exit with CODE, one of the exit codes
 ## in the README: 2 usage, 3 configuration, 4 authentication, 5 not found,
-## 6 network.
+## 6 network, 7 rate limited.
 ## Usage: hasheous_fail CODE MESSAGE
 hasheous_fail() {
   local code=$1
