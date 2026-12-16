@@ -131,6 +131,18 @@ commands:
   - long: --force
     short: -f
     help: Replace the output file if it exists
+  - long: --source
+    short: -s
+    arg: source
+    help: Where to get the image from
+    allowed: [hasheous, thegamesdb]
+    default: hasheous
+  - long: --image
+    short: -i
+    arg: kind
+    help: Which TheGamesDB image to get, with --source thegamesdb
+    allowed: [boxart, fanart, screenshot, clearlogo, banner, titlescreen]
+    default: boxart
   - long: --type
     arg: type
     help: "What ROM is, instead of telling by its length (default: a file if one exists)"
@@ -139,6 +151,7 @@ commands:
   - hasheous thumb "Super Mario World (USA).sfc"
   - hasheous thumb "Super Mario World (USA).sfc" --target thumbnails
   - hasheous thumb b19ed489 --output smw.jpg
+  - hasheous thumb b19ed489 --source thegamesdb --image screenshot
   - hasheous thumb b19ed489 -o - | kitty +kitten icat
 
 - name: platforms

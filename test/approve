@@ -212,6 +212,17 @@ describe "thumb"
     approve "hasheous thumb 5d7550788a4d1b47ad81fbbbf5c615a9 -t tmp -o tmp/x.png" "thumb_target_output"
     expect_exit_code 1
 
+  it "saves the front box art from TheGamesDB"
+    approve "hasheous thumb 5d7550788a4d1b47ad81fbbbf5c615a9 --source thegamesdb -t tmp/tgdb" "thumb_thegamesdb"
+    approve "sent" "sent_thumb_thegamesdb"
+    approve "od -An -c -N4 'tmp/tgdb/Jumpman Junior.jpg'" "thumb_thegamesdb_saved"
+
+  it "explains a missing TheGamesDB image"
+    approve "hasheous thumb 5d7550788a4d1b47ad81fbbbf5c615a9 -s thegamesdb -i clearlogo -t tmp/tgdb" "thumb_thegamesdb_no_image"
+    expect_exit_code 5
+    approve "hasheous thumb 6e89d59c -s thegamesdb -t tmp/tgdb" "thumb_thegamesdb_no_game"
+    expect_exit_code 5
+
   it "explains a game without a thumbnail"
     approve "hasheous thumb 6e89d59c -o tmp/none.png" "thumb_none"
     expect_exit_code 5

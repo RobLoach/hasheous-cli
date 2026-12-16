@@ -23,11 +23,12 @@ hasheous_response() {
 
 ## Download PATH from the Hasheous API into FILE, or to stdout when FILE is
 ## -. Exits with an error like hasheous_api's when the download fails, and
-## leaves FILE alone.
+## leaves FILE alone. Images are often redirected to another host, so this
+## follows redirects, and sends no API key, which images don't need.
 ## Usage: hasheous_download PATH FILE
 hasheous_download() {
   local path=$1 file=$2
-  local tmp
+  local tmp hasheous_api_key="" hasheous_redirects=5
 
   tmp=$(mktemp -d)
   # shellcheck disable=SC2064 # expand $tmp now; it is local to this function
@@ -104,6 +105,10 @@ hasheous_request_curl() {
   local method=$1 url=$2 tmp=$3
   local options=(-sS -X "$method" -o "$tmp/body" -w '%{http_code}' --max-time "$hasheous_timeout" -H 'Accept: application/json')
 
+  if ((${hasheous_redirects:-0} > 0)); then
+    options+=(-L --max-redirs "$hasheous_redirects")
+  fi
+
   if [[ -f $tmp/request ]]; then
     options+=(-H 'Content-Type: application/json' --data-binary "@$tmp/request")
   fi
@@ -120,7 +125,7 @@ hasheous_request_curl() {
 ## it gets one try.
 hasheous_request_wget() {
   local method=$1 url=$2 tmp=$3
-  local options=(-nv -S -O "$tmp/body" --content-on-error --max-redirect=0 --tries=1 --timeout="$hasheous_timeout" --method="$method" --header='Accept: application/json')
+  local options=(-nv -S -O "$tmp/body" --content-on-error --max-redirect="${hasheous_redirects:-0}" --tries=1 --timeout="$hasheous_timeout" --method="$method" --header='Accept: application/json')
 
   if [[ -f $tmp/request ]]; then
     options+=(--header='Content-Type: application/json' --body-file="$tmp/request")

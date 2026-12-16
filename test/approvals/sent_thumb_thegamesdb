@@ -1,0 +1,3 @@
+POST /Lookup/ByHash?returnFields=Attributes%2CMetadata {"md5":"5d7550788a4d1b47ad81fbbbf5c615a9"}
+GET /MetadataProxy/TheGamesDB/Games/Images?id=24326&pageSize=50
+GET /MetadataProxy/TheGamesDB/Images/original/boxart/front/24326-1.jpg

@@ -1,2 +1,2 @@
-POST /Lookup/ByHash?returnFields=Attributes {"md5":"5d7550788a4d1b47ad81fbbbf5c615a9"}
+POST /Lookup/ByHash?returnFields=Attributes%2CMetadata {"md5":"5d7550788a4d1b47ad81fbbbf5c615a9"}
 GET /images/4425D4FFCCA5D3221A87F18E10A31A69DF97726A
