@@ -54,21 +54,34 @@ hasheous_sha1() {
 }
 
 ## Print the CRC32 of FILE in lowercase, or nothing when neither crc32 nor
-## gzip is installed. A gzip file ends with the CRC32 of what it holds, as
-## four bytes, least significant first.
+## gzip is installed.
 ## Usage: hasheous_crc32 FILE
 hasheous_crc32() {
-  local crc="" bytes
+  local crc=""
 
   # crc32 only reads files, and exits 0 even when it fails, so check what it
   # printed instead.
   if command -v crc32 >/dev/null 2>&1; then
     crc=$(crc32 "$1" 2>/dev/null) || true
   fi
-  if [[ ! $crc =~ ^[[:xdigit:]]{8}$ ]] && command -v gzip >/dev/null 2>&1; then
-    read -r -a bytes < <(gzip -c <"$1" | tail -c 8 | od -An -tx1 -N4)
-    crc=${bytes[3]:-}${bytes[2]:-}${bytes[1]:-}${bytes[0]:-}
+  if [[ $crc =~ ^[[:xdigit:]]{8}$ ]]; then
+    echo "${crc,,}"
+  else
+    hasheous_crc32_gzip <"$1"
   fi
+}
+
+## Print the CRC32 of stdin in lowercase, or nothing when gzip isn't
+## installed. A gzip file ends with the CRC32 of what it holds, as four bytes,
+## least significant first.
+hasheous_crc32_gzip() {
+  local crc bytes
+
+  if ! command -v gzip >/dev/null 2>&1; then
+    return
+  fi
+  read -r -a bytes < <(gzip -c | tail -c 8 | od -An -tx1 -N4)
+  crc=${bytes[3]:-}${bytes[2]:-}${bytes[1]:-}${bytes[0]:-}
   if [[ $crc =~ ^[[:xdigit:]]{8}$ ]]; then
     echo "${crc,,}"
   fi
@@ -91,12 +104,48 @@ hasheous_zip_entries() {
 ## hasheous_file_hashes. The zip already holds its CRC32.
 ## Usage: hasheous_zip_entry_hashes ZIP NAME CRC
 hasheous_zip_entry_hashes() {
+  hasheous_hashes_json "$(hasheous_source_read "$1" "$2" | hasheous_md5)" "$(hasheous_source_read "$1" "$2" | hasheous_sha1)" "$3"
+}
+
+## Print the contents of FILE, or of the file NAME inside the zip FILE.
+## Usage: hasheous_source_read FILE [NAME]
+hasheous_source_read() {
   local pattern
+
+  if (($# == 1)); then
+    cat <"$1"
+    return
+  fi
 
   # unzip treats the name as a wildcard pattern, so escape [ ] * ? and \.
   # shellcheck disable=SC2001 # Bash before 5.2 cannot put the match in a ${//} replacement
   pattern=$(sed 's/[][*?\\]/\\&/g' <<<"$2")
-  hasheous_hashes_json "$(unzip -p "$1" "$pattern" | hasheous_md5)" "$(unzip -p "$1" "$pattern" | hasheous_sha1)" "$3"
+  unzip -p "$1" "$pattern"
+}
+
+## Print a JSON object with the hashes of a ROM without its header, like
+## hasheous_file_hashes, or nothing when it has no header Hasheous's hashes
+## would leave out: the 16-byte iNES header of an NES ROM, or the 512-byte
+## header copiers put on SNES and other cartridge dumps, which makes the size
+## 512 more than a multiple of 1024.
+## Usage: hasheous_headerless_body FILE [NAME]
+hasheous_headerless_body() {
+  local magic size skip
+
+  magic=$(hasheous_source_read "$@" | head -c 4 | od -An -tx1 | tr -d ' \n')
+  size=$(hasheous_source_read "$@" | wc -c)
+  if [[ $magic == 4e45531a ]]; then
+    skip=16
+  elif ((size > 512 && size % 1024 == 512)); then
+    skip=512
+  else
+    return
+  fi
+
+  hasheous_hashes_json \
+    "$(hasheous_source_read "$@" | tail -c +$((skip + 1)) | hasheous_md5)" \
+    "$(hasheous_source_read "$@" | tail -c +$((skip + 1)) | hasheous_sha1)" \
+    "$(hasheous_source_read "$@" | tail -c +$((skip + 1)) | hasheous_crc32_gzip)"
 }
 
 ## Print the usual file extension for the image in FILE, from its first

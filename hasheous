@@ -632,17 +632,28 @@ hasheous_sha1() {
 }
 
 hasheous_crc32() {
-  local crc="" bytes
+  local crc=""
 
   # crc32 only reads files, and exits 0 even when it fails, so check what it
   # printed instead.
   if command -v crc32 >/dev/null 2>&1; then
     crc=$(crc32 "$1" 2>/dev/null) || true
   fi
-  if [[ ! $crc =~ ^[[:xdigit:]]{8}$ ]] && command -v gzip >/dev/null 2>&1; then
-    read -r -a bytes < <(gzip -c <"$1" | tail -c 8 | od -An -tx1 -N4)
-    crc=${bytes[3]:-}${bytes[2]:-}${bytes[1]:-}${bytes[0]:-}
+  if [[ $crc =~ ^[[:xdigit:]]{8}$ ]]; then
+    echo "${crc,,}"
+  else
+    hasheous_crc32_gzip <"$1"
   fi
+}
+
+hasheous_crc32_gzip() {
+  local crc bytes
+
+  if ! command -v gzip >/dev/null 2>&1; then
+    return
+  fi
+  read -r -a bytes < <(gzip -c | tail -c 8 | od -An -tx1 -N4)
+  crc=${bytes[3]:-}${bytes[2]:-}${bytes[1]:-}${bytes[0]:-}
   if [[ $crc =~ ^[[:xdigit:]]{8}$ ]]; then
     echo "${crc,,}"
   fi
@@ -659,12 +670,40 @@ hasheous_zip_entries() {
 }
 
 hasheous_zip_entry_hashes() {
+  hasheous_hashes_json "$(hasheous_source_read "$1" "$2" | hasheous_md5)" "$(hasheous_source_read "$1" "$2" | hasheous_sha1)" "$3"
+}
+
+hasheous_source_read() {
   local pattern
+
+  if (($# == 1)); then
+    cat <"$1"
+    return
+  fi
 
   # unzip treats the name as a wildcard pattern, so escape [ ] * ? and \.
   # shellcheck disable=SC2001 # Bash before 5.2 cannot put the match in a ${//} replacement
   pattern=$(sed 's/[][*?\\]/\\&/g' <<<"$2")
-  hasheous_hashes_json "$(unzip -p "$1" "$pattern" | hasheous_md5)" "$(unzip -p "$1" "$pattern" | hasheous_sha1)" "$3"
+  unzip -p "$1" "$pattern"
+}
+
+hasheous_headerless_body() {
+  local magic size skip
+
+  magic=$(hasheous_source_read "$@" | head -c 4 | od -An -tx1 | tr -d ' \n')
+  size=$(hasheous_source_read "$@" | wc -c)
+  if [[ $magic == 4e45531a ]]; then
+    skip=16
+  elif ((size > 512 && size % 1024 == 512)); then
+    skip=512
+  else
+    return
+  fi
+
+  hasheous_hashes_json \
+    "$(hasheous_source_read "$@" | tail -c +$((skip + 1)) | hasheous_md5)" \
+    "$(hasheous_source_read "$@" | tail -c +$((skip + 1)) | hasheous_sha1)" \
+    "$(hasheous_source_read "$@" | tail -c +$((skip + 1)) | hasheous_crc32_gzip)"
 }
 
 hasheous_image_extension() {
@@ -681,6 +720,10 @@ hasheous_image_extension() {
 
 hasheous_api() {
   hasheous_request "$@"
+  hasheous_response
+}
+
+hasheous_response() {
   hasheous_check_status
 
   if [[ -z $hasheous_body ]]; then
@@ -836,13 +879,27 @@ hasheous_query() {
   printf '%s' "$query"
 }
 
+hasheous_find() {
+  local query=$1 body=$2
+  shift 2
+
+  hasheous_request POST "/Lookup/ByHash$query" "$body"
+  if [[ $hasheous_status == 404 ]] && (($# > 0)); then
+    body=$("$@")
+    if [[ -n $body ]]; then
+      hasheous_request POST "/Lookup/ByHash$query" "$body"
+    fi
+  fi
+  hasheous_response
+}
+
 hasheous_lookup() {
   local json query id
 
   # Return on failure explicitly: hasheous_lookup_zip runs this where set -e
   # doesn't apply.
   query=$(hasheous_query returnSources "${args[--sources]:-}" returnFields "${args[--fields]:-}")
-  json=$(hasheous_api POST "/Lookup/ByHash$query" "$1") || return
+  json=$(hasheous_find "$query" "$@") || return
 
   if [[ -n ${args[--id]:-} ]]; then
     id=$(jq -r --arg source "${args[--id],,}" "$(hasheous_jq_defs) first(mapped[] | select(.source | ascii_downcase == \$source) | .id) // empty" <<<"$json")
@@ -885,7 +942,7 @@ hasheous_lookup_zip() {
     hasheous_fail 2 "no files found in zip: $zip"
   fi
   if ((${#entries[@]} == 1)); then
-    hasheous_lookup "$(hasheous_zip_entry_hashes "$zip" "${entries[0]#*$'\t'}" "${entries[0]%%$'\t'*}")"
+    hasheous_lookup "$(hasheous_zip_entry_hashes "$zip" "${entries[0]#*$'\t'}" "${entries[0]%%$'\t'*}")" hasheous_headerless_body "$zip" "${entries[0]#*$'\t'}"
     return
   fi
 
@@ -897,7 +954,7 @@ hasheous_lookup_zip() {
       echo "==> $name <=="
     fi
     first=""
-    (hasheous_lookup "$(hasheous_zip_entry_hashes "$zip" "$name" "$crc")") || status=$?
+    (hasheous_lookup "$(hasheous_zip_entry_hashes "$zip" "$name" "$crc")" hasheous_headerless_body "$zip" "$name") || status=$?
   done
 
   if ((status != 0)); then
@@ -1014,6 +1071,18 @@ hasheous_target_type() {
   echo "$type"
 }
 
+hasheous_target_headerless() {
+  local entries=()
+
+  case $2 in
+    file) hasheous_headerless_body "$1" ;;
+    zip)
+      mapfile -t entries < <(hasheous_zip_entries "$1")
+      hasheous_headerless_body "$1" "${entries[0]#*$'\t'}"
+      ;;
+  esac
+}
+
 hasheous_target_body() {
   local entries=()
 
@@ -1099,7 +1168,7 @@ hasheous_lookup_command() {
   if [[ $type == zip ]]; then
     hasheous_lookup_zip "$target"
   else
-    hasheous_lookup "$(hasheous_target_body "$target" "$type")"
+    hasheous_lookup "$(hasheous_target_body "$target" "$type")" hasheous_target_headerless "$target" "$type"
   fi
 
 }
@@ -1115,7 +1184,7 @@ hasheous_thumb_command() {
     hasheous_fail 2 "not a folder: $dir"
   fi
 
-  json=$(hasheous_api POST "/Lookup/ByHash$(hasheous_query returnFields Attributes)" "$(hasheous_target_body "$target" "$type")")
+  json=$(hasheous_find "$(hasheous_query returnFields Attributes)" "$(hasheous_target_body "$target" "$type")" hasheous_target_headerless "$target" "$type")
   name=$(jq -r '.name // "thumbnail"' <<<"$json")
   link=$(jq -r 'first(.attributes[]? | select(.attributeType == "ImageId" and .link != null) | .link) // empty' <<<"$json")
   if [[ -z $link ]]; then

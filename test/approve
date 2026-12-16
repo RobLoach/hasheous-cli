@@ -135,6 +135,18 @@ describe "lookup"
     expect_exit_code 5
     approve "sent" "sent_lookup_zip_several"
 
+  it "tries again without a copier header or an iNES header"
+    head -c 1024 /dev/zero | tr '\0' R >tmp/rom.sfc
+    { head -c 512 /dev/zero; cat tmp/rom.sfc; } >tmp/headered.smc
+    { printf 'NES\032'; head -c 12 /dev/zero; cat tmp/rom.sfc; } >tmp/headered.nes
+    hasheous lookup tmp/headered.smc >/dev/null || true
+    approve "sent" "sent_lookup_copier_header"
+    hasheous lookup tmp/headered.nes >/dev/null || true
+    approve "sent" "sent_lookup_ines_header"
+    hasheous lookup tmp/rom.sfc >/dev/null || true
+    approve "sent" "sent_lookup_no_header"
+    approve "md5sum <tmp/rom.sfc" "rom_sfc_md5"
+
   it "passes --sources along"
     hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9 --sources TOSEC,NoIntros >/dev/null || true
     approve "sent" "sent_lookup_sources"

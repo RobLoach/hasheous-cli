@@ -31,6 +31,21 @@ hasheous_target_type() {
   echo "$type"
 }
 
+## Print the /Lookup/ByHash body for TARGET without its header, like
+## hasheous_headerless_body, or nothing when it is a hash or has no header.
+## Usage: hasheous_target_headerless TARGET TYPE
+hasheous_target_headerless() {
+  local entries=()
+
+  case $2 in
+    file) hasheous_headerless_body "$1" ;;
+    zip)
+      mapfile -t entries < <(hasheous_zip_entries "$1")
+      hasheous_headerless_body "$1" "${entries[0]#*$'\t'}"
+      ;;
+  esac
+}
+
 ## Print the /Lookup/ByHash body for TARGET, whose TYPE is from
 ## hasheous_target_type. A zip must hold exactly one file.
 ## Usage: hasheous_target_body TARGET TYPE
