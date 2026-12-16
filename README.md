@@ -157,7 +157,7 @@ Errors that Bashly catches while reading the command line, such as an unknown op
 [`skills/hasheous`](skills/hasheous/SKILL.md) is an [Agent Skill](https://agentskills.io) that teaches AI agents how to use `hasheous`. The skill doesn't include the CLI, so ask your agent to install both:
 
 ```
-Install the Agent SKILL in this repository, and the hasheous CLI it uses: https://github.com/robloach/hasheous-cli
+Install the Agent SKILL in this repository, and the hasheous CLI it uses if it isn't installed yet: https://github.com/robloach/hasheous-cli
 ```
 
 The skill's [Install hasheous](skills/hasheous/SKILL.md#install-hasheous) section has the steps the agent follows for the CLI.

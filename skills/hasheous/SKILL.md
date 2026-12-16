@@ -66,10 +66,11 @@ From `hasheous lookup ... --json`:
 
 ## Install hasheous
 
-This skill runs the `hasheous` CLI, which isn't part of the skill. **When you install this skill, install the CLI in the same step**, so the skill works the first time it's used. If you find the CLI missing later, while using the skill, it changes the user's machine, so ask first, and only continue with a yes.
+This skill runs the `hasheous` CLI, which isn't part of the skill. **When you install this skill, make sure the CLI is installed in the same step**, so the skill works the first time it's used. If you find the CLI missing later, while using the skill, installing it changes the user's machine, so ask first, and only continue with a yes.
 
-1. Check the requirements: `bash --version` must show 4.2 or newer, and `command -v jq` plus `command -v curl` or `command -v wget` must each print a path (wget must be GNU Wget 1.15+, not BusyBox). If something is missing, tell the user what and how to get it. Don't run a package manager yourself.
-2. Download the script into `~/.local/bin`:
+1. Run `hasheous --version`. If it prints a version, the CLI is already installed: stop here, and leave it as it is. Only reinstall it when the user asks to update it.
+2. Check the requirements: `bash --version` must show 4.2 or newer, and `command -v jq` plus `command -v curl` or `command -v wget` must each print a path (wget must be GNU Wget 1.15+, not BusyBox). If something is missing, tell the user what and how to get it. Don't run a package manager yourself.
+3. Download the script into `~/.local/bin`:
 
    ```bash
    mkdir -p ~/.local/bin
@@ -82,6 +83,6 @@ This skill runs the `hasheous` CLI, which isn't part of the skill. **When you in
    gh api -H 'Accept: application/vnd.github.raw' repos/robloach/hasheous-cli/contents/hasheous >~/.local/bin/hasheous
    ```
 
-3. Make it runnable: `chmod +x ~/.local/bin/hasheous`.
-4. Run `hasheous --version`. If the command isn't found, use `~/.local/bin/hasheous` for now, and tell the user to add `~/.local/bin` to their `PATH`.
-5. To update the CLI later, repeat steps 2 to 4.
+4. Make it runnable: `chmod +x ~/.local/bin/hasheous`.
+5. Run `hasheous --version`. If the command isn't found, use `~/.local/bin/hasheous` for now, and tell the user to add `~/.local/bin` to their `PATH`.
+6. To update the CLI when the user asks, repeat steps 3 to 5.
