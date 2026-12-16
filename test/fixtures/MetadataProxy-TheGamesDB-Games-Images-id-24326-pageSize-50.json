@@ -1,0 +1,34 @@
+{
+  "data": {
+    "count": 3,
+    "images": {
+      "24326": [
+        {
+          "id": 70573,
+          "type": "boxart",
+          "side": "front",
+          "filename": "boxart/front/24326-1.jpg",
+          "resolution": "640x963"
+        },
+        {
+          "id": 70574,
+          "type": "boxart",
+          "side": "back",
+          "filename": "boxart/back/24326-1.jpg",
+          "resolution": "640x972"
+        },
+        {
+          "id": 70575,
+          "type": "screenshot",
+          "side": "",
+          "filename": "screenshots/24326-1.jpg",
+          "resolution": ""
+        }
+      ]
+    }
+  },
+  "code": 200,
+  "status": "success",
+  "remaining_monthly_allowance": 9999,
+  "extra_allowance": 0
+}

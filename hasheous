@@ -176,6 +176,18 @@ hasheous_thumb_usage() {
     printf "    Replace the output file if it exists\n"
     echo
 
+    printf "  %s\n" "--source, -s SOURCE"
+    printf "    Where to get the image from\n"
+    printf "    %s\n" "Allowed: hasheous, thegamesdb"
+    printf "    %s\n" "Default: hasheous"
+    echo
+
+    printf "  %s\n" "--image, -i KIND"
+    printf "    Which TheGamesDB image to get, with --source thegamesdb\n"
+    printf "    %s\n" "Allowed: boxart, fanart, screenshot, clearlogo, banner, titlescreen"
+    printf "    %s\n" "Default: boxart"
+    echo
+
     printf "  %s\n" "--type TYPE"
     printf "    What ROM is, instead of telling by its length (default: a file if one\n    exists)\n"
     printf "    %s\n" "Allowed: file, crc, md5, sha1, sha256"
@@ -195,6 +207,7 @@ hasheous_thumb_usage() {
     printf "  hasheous thumb \"Super Mario World (USA).sfc\"\n"
     printf "  hasheous thumb \"Super Mario World (USA).sfc\" --target thumbnails\n"
     printf "  hasheous thumb b19ed489 --output smw.jpg\n"
+    printf "  hasheous thumb b19ed489 --source thegamesdb --image screenshot\n"
     printf "  hasheous thumb b19ed489 -o - | kitty +kitten icat\n"
     echo
 
@@ -737,7 +750,7 @@ hasheous_response() {
 
 hasheous_download() {
   local path=$1 file=$2
-  local tmp
+  local tmp hasheous_api_key="" hasheous_redirects=5
 
   tmp=$(mktemp -d)
   # shellcheck disable=SC2064 # expand $tmp now; it is local to this function
@@ -802,6 +815,10 @@ hasheous_request_curl() {
   local method=$1 url=$2 tmp=$3
   local options=(-sS -X "$method" -o "$tmp/body" -w '%{http_code}' --max-time "$hasheous_timeout" -H 'Accept: application/json')
 
+  if ((${hasheous_redirects:-0} > 0)); then
+    options+=(-L --max-redirs "$hasheous_redirects")
+  fi
+
   if [[ -f $tmp/request ]]; then
     options+=(-H 'Content-Type: application/json' --data-binary "@$tmp/request")
   fi
@@ -814,7 +831,7 @@ hasheous_request_curl() {
 
 hasheous_request_wget() {
   local method=$1 url=$2 tmp=$3
-  local options=(-nv -S -O "$tmp/body" --content-on-error --max-redirect=0 --tries=1 --timeout="$hasheous_timeout" --method="$method" --header='Accept: application/json')
+  local options=(-nv -S -O "$tmp/body" --content-on-error --max-redirect="${hasheous_redirects:-0}" --tries=1 --timeout="$hasheous_timeout" --method="$method" --header='Accept: application/json')
 
   if [[ -f $tmp/request ]]; then
     options+=(--header='Content-Type: application/json' --body-file="$tmp/request")
@@ -1099,6 +1116,26 @@ hasheous_target_body() {
   esac
 }
 
+hasheous_thegamesdb_image() {
+  local id images file
+
+  id=$(jq -r "$(hasheous_jq_defs) first(mapped[] | select(.source == \"TheGamesDb\") | .id) // empty" <<<"$1")
+  if [[ -z $id ]]; then
+    hasheous_fail 5 "$(jq -r '.name // "this ROM"' <<<"$1") isn't in TheGamesDB"
+  fi
+
+  images=$(hasheous_api GET "/MetadataProxy/TheGamesDB/Games/Images$(hasheous_query id "$id" pageSize 50)")
+  file=$(jq -r --arg id "$id" --arg kind "$2" '
+    [.data.images[$id][]? | select(.type == $kind)]
+    | (map(select(.side == "front")) + .)
+    | first.filename // empty' <<<"$images")
+  if [[ -z $file ]]; then
+    hasheous_fail 5 "no $2 for $(jq -r '.name // "this ROM"' <<<"$1") in TheGamesDB"
+  fi
+
+  echo "/MetadataProxy/TheGamesDB/Images/original/$file"
+}
+
 validate_fields() {
   local field fields
 
@@ -1184,9 +1221,13 @@ hasheous_thumb_command() {
     hasheous_fail 2 "not a folder: $dir"
   fi
 
-  json=$(hasheous_find "$(hasheous_query returnFields Attributes)" "$(hasheous_target_body "$target" "$type")" hasheous_target_headerless "$target" "$type")
+  json=$(hasheous_find "$(hasheous_query returnFields Attributes,Metadata)" "$(hasheous_target_body "$target" "$type")" hasheous_target_headerless "$target" "$type")
   name=$(jq -r '.name // "thumbnail"' <<<"$json")
-  link=$(jq -r 'first(.attributes[]? | select(.attributeType == "ImageId" and .link != null) | .link) // empty' <<<"$json")
+  if [[ ${args[--source]} == thegamesdb ]]; then
+    link=$(hasheous_thegamesdb_image "$json" "${args[--image]}")
+  else
+    link=$(jq -r 'first(.attributes[]? | select(.attributeType == "ImageId" and .link != null) | .link) // empty' <<<"$json")
+  fi
   if [[ -z $link ]]; then
     hasheous_fail 5 "no thumbnail for $name"
   fi
@@ -1801,6 +1842,30 @@ hasheous_thumb_parse_requirements() {
         shift
         ;;
 
+      --source | -s)
+
+        if [[ -n ${2+x} ]]; then
+          args['--source']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--source requires an argument: --source, -s SOURCE" >&2
+          exit 1
+        fi
+        ;;
+
+      --image | -i)
+
+        if [[ -n ${2+x} ]]; then
+          args['--image']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--image requires an argument: --image, -i KIND" >&2
+          exit 1
+        fi
+        ;;
+
       --type)
 
         if [[ -n ${2+x} ]]; then
@@ -1856,6 +1921,17 @@ hasheous_thumb_parse_requirements() {
     exit 1
   fi
 
+  [[ -n ${args['--source']:-} ]] || args['--source']="hasheous"
+  [[ -n ${args['--image']:-} ]] || args['--image']="boxart"
+
+  if [[ ${args['--source']:-} ]] && [[ ! ${args['--source']:-} =~ ^(hasheous|thegamesdb)$ ]]; then
+    printf "%s\n" "--source must be one of: hasheous, thegamesdb" >&2
+    exit 1
+  fi
+  if [[ ${args['--image']:-} ]] && [[ ! ${args['--image']:-} =~ ^(boxart|fanart|screenshot|clearlogo|banner|titlescreen)$ ]]; then
+    printf "%s\n" "--image must be one of: boxart, fanart, screenshot, clearlogo, banner, titlescreen" >&2
+    exit 1
+  fi
   if [[ ${args['--type']:-} ]] && [[ ! ${args['--type']:-} =~ ^(file|crc|md5|sha1|sha256)$ ]]; then
     printf "%s\n" "--type must be one of: file, crc, md5, sha1, sha256" >&2
     exit 1
@@ -2855,6 +2931,40 @@ hasheous_thumb_completion() {
 
         shift
         ;;
+      --source | -s)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "hasheous"
+            "thegamesdb"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--source"]=1
+
+        ;;
+      --image | -i)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "boxart"
+            "fanart"
+            "screenshot"
+            "clearlogo"
+            "banner"
+            "titlescreen"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--image"]=1
+
+        ;;
       --type)
         shift
         if [[ $# -eq 0 ]]; then
@@ -2889,6 +2999,8 @@ hasheous_thumb_completion() {
     completion_flag_candidates --output "$completion_current" --output -o
     completion_flag_candidates --target "$completion_current" --target -t
     completion_flag_candidates --force "$completion_current" --force -f
+    completion_flag_candidates --source "$completion_current" --source -s
+    completion_flag_candidates --image "$completion_current" --image -i
     completion_flag_candidates --type "$completion_current" --type
   fi
 

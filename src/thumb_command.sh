@@ -7,9 +7,13 @@ if [[ -n $dir && -e $dir && ! -d $dir ]]; then
   hasheous_fail 2 "not a folder: $dir"
 fi
 
-json=$(hasheous_find "$(hasheous_query returnFields Attributes)" "$(hasheous_target_body "$target" "$type")" hasheous_target_headerless "$target" "$type")
+json=$(hasheous_find "$(hasheous_query returnFields Attributes,Metadata)" "$(hasheous_target_body "$target" "$type")" hasheous_target_headerless "$target" "$type")
 name=$(jq -r '.name // "thumbnail"' <<<"$json")
-link=$(jq -r 'first(.attributes[]? | select(.attributeType == "ImageId" and .link != null) | .link) // empty' <<<"$json")
+if [[ ${args[--source]} == thegamesdb ]]; then
+  link=$(hasheous_thegamesdb_image "$json" "${args[--image]}")
+else
+  link=$(jq -r 'first(.attributes[]? | select(.attributeType == "ImageId" and .link != null) | .link) // empty' <<<"$json")
+fi
 if [[ -z $link ]]; then
   hasheous_fail 5 "no thumbnail for $name"
 fi
