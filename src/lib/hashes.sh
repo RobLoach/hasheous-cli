@@ -11,36 +11,90 @@ hasheous_hash_type() {
   esac
 }
 
-## Print a JSON object with the MD5 and SHA-1 hashes of FILE, for the
-## /Lookup/ByHash endpoint. Uses md5sum and sha1sum, or on macOS, md5 and
-## shasum. The CRC32 is added when the crc32 command is installed.
+## Print a JSON object with the hashes of FILE, for the /Lookup/ByHash
+## endpoint: MD5 and SHA-1, plus CRC32 when hasheous_crc32 can work it out.
 ## Usage: hasheous_file_hashes FILE
 hasheous_file_hashes() {
-  local md5 sha1 crc=""
+  hasheous_hashes_json "$(hasheous_md5 <"$1")" "$(hasheous_sha1 <"$1")" "$(hasheous_crc32 "$1")"
+}
+
+## Print a JSON object with an MD5, a SHA-1, and a CRC32 when there is one.
+## Usage: hasheous_hashes_json MD5 SHA1 [CRC]
+hasheous_hashes_json() {
+  jq -cn --arg md5 "$1" --arg sha1 "$2" --arg crc "${3:-}" \
+    '{md5: $md5, sha1: $sha1} + (if $crc == "" then {} else {crc: $crc} end)'
+}
+
+## Print the MD5 of stdin. Uses md5sum, or md5 on macOS.
+hasheous_md5() {
+  local hash
 
   if command -v md5sum >/dev/null 2>&1; then
-    md5=$(md5sum <"$1")
+    hash=$(md5sum)
   elif command -v md5 >/dev/null 2>&1; then
-    md5=$(md5 -q <"$1")
+    hash=$(md5 -q)
   else
     hasheous_die "md5sum or md5 is needed to hash files"
   fi
+  echo "${hash%% *}"
+}
+
+## Print the SHA-1 of stdin. Uses sha1sum, or shasum on macOS.
+hasheous_sha1() {
+  local hash
 
   if command -v sha1sum >/dev/null 2>&1; then
-    sha1=$(sha1sum <"$1")
+    hash=$(sha1sum)
   elif command -v shasum >/dev/null 2>&1; then
-    sha1=$(shasum -a 1 <"$1")
+    hash=$(shasum -a 1)
   else
     hasheous_die "sha1sum or shasum is needed to hash files"
   fi
+  echo "${hash%% *}"
+}
+
+## Print the CRC32 of FILE in lowercase, or nothing when neither crc32 nor
+## gzip is installed. A gzip file ends with the CRC32 of what it holds, as
+## four bytes, least significant first.
+## Usage: hasheous_crc32 FILE
+hasheous_crc32() {
+  local crc="" bytes
 
   # crc32 only reads files, and exits 0 even when it fails, so check what it
   # printed instead.
   if command -v crc32 >/dev/null 2>&1; then
     crc=$(crc32 "$1" 2>/dev/null) || true
-    [[ $crc =~ ^[[:xdigit:]]{8}$ ]] || crc=""
   fi
+  if [[ ! $crc =~ ^[[:xdigit:]]{8}$ ]] && command -v gzip >/dev/null 2>&1; then
+    read -r -a bytes < <(gzip -c <"$1" | tail -c 8 | od -An -tx1 -N4)
+    crc=${bytes[3]:-}${bytes[2]:-}${bytes[1]:-}${bytes[0]:-}
+  fi
+  if [[ $crc =~ ^[[:xdigit:]]{8}$ ]]; then
+    echo "${crc,,}"
+  fi
+}
 
-  jq -cn --arg md5 "${md5%% *}" --arg sha1 "${sha1%% *}" --arg crc "${crc,,}" \
-    '{md5: $md5, sha1: $sha1} + (if $crc == "" then {} else {crc: $crc} end)'
+## Print a line for each file in ZIP, with its CRC32, a tab, and its name.
+## Folders are left out.
+## Usage: hasheous_zip_entries ZIP
+hasheous_zip_entries() {
+  local length method crc name
+
+  unzip -v "$1" 2>/dev/null | while read -r length method _ _ _ _ crc name; do
+    if [[ $length =~ ^[0-9]+$ && $crc =~ ^[[:xdigit:]]{8}$ && -n $name && $name != */ ]]; then
+      printf '%s\t%s\n' "${crc,,}" "$name"
+    fi
+  done
+}
+
+## Print a JSON object with the hashes of the file NAME inside ZIP, like
+## hasheous_file_hashes. The zip already holds its CRC32.
+## Usage: hasheous_zip_entry_hashes ZIP NAME CRC
+hasheous_zip_entry_hashes() {
+  local pattern
+
+  # unzip treats the name as a wildcard pattern, so escape [ ] * ? and \.
+  # shellcheck disable=SC2001 # Bash before 5.2 cannot put the match in a ${//} replacement
+  pattern=$(sed 's/[][*?\\]/\\&/g' <<<"$2")
+  hasheous_hashes_json "$(unzip -p "$1" "$pattern" | hasheous_md5)" "$(unzip -p "$1" "$pattern" | hasheous_sha1)" "$3"
 }
