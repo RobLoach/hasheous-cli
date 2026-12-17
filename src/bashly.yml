@@ -157,7 +157,7 @@ commands:
   - long: --output
     short: -o
     arg: path
-    help: "File to save the image to, or - for stdout (default: the ROM's file name, or else the game's name, with the image's extension)"
+    help: "File to save the image to, or - for stdout (default: the ROM's file name, or else the game's name, with the image's extension, and for a TheGamesDB image, its kind, e.g. game-screenshot.jpg)"
     completions:
       options: [files]
     conflicts: [--target]

@@ -319,7 +319,12 @@ describe "thumb"
   it "saves the front box art from TheGamesDB"
     approve "hasheous thumb 5d7550788a4d1b47ad81fbbbf5c615a9 --source thegamesdb -t tmp/tgdb" "thumb_thegamesdb"
     approve "sent" "sent_thumb_thegamesdb"
-    approve "head -c 4 'tmp/tgdb/Jumpman Junior.jpg' | od -An -tx1 | tr -d ' \\n'; echo" "thumb_thegamesdb_saved"
+    approve "head -c 4 'tmp/tgdb/Jumpman Junior-boxart.jpg' | od -An -tx1 | tr -d ' \\n'; echo" "thumb_thegamesdb_saved"
+
+  it "names TheGamesDB images by kind, so they sit beside Hasheous's own"
+    hasheous thumb 5d7550788a4d1b47ad81fbbbf5c615a9 -t tmp/both >/dev/null
+    hasheous thumb 5d7550788a4d1b47ad81fbbbf5c615a9 -s thegamesdb -t tmp/both >/dev/null
+    approve "ls tmp/both" "thumb_both"
 
   it "saves an image by TheGamesDB ID, without a ROM"
     approve "hasheous thumb --thegamesdb-id 24326 -t tmp/tgdb-id" "thumb_thegamesdb_id"

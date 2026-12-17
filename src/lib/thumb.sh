@@ -43,8 +43,9 @@ hasheous_thumb() {
   fi
 
   # Without --output, name the file after the ROM, or the game for a hash,
-  # and give it the extension the image's contents call for. --target sets
-  # the folder it goes in.
+  # and give it the extension the image's contents call for. A TheGamesDB
+  # image adds its kind, e.g. game-screenshot.jpg, so it doesn't clash with
+  # Hasheous's own image, or other kinds. --target sets the folder it goes in.
   if [[ -n $base ]]; then
     :
   elif [[ $type == file || $type == zip ]]; then
@@ -52,6 +53,9 @@ hasheous_thumb() {
     base=${base%.*}
   else
     base=${name//\//-}
+  fi
+  if [[ -z $id && ${args[--source]} == thegamesdb ]]; then
+    base+=-${args[--image]}
   fi
 
   tmp=$(mktemp)
