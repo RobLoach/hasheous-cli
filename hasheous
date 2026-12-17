@@ -217,7 +217,7 @@ hasheous_thumb_usage() {
   printf "hasheous thumb - Download a ROM's thumbnail image\n\n"
 
   printf "%s\n" "Usage:"
-  printf "  hasheous thumb ROM... [OPTIONS]\n"
+  printf "  hasheous thumb [ROM...] [OPTIONS]\n"
   printf "  hasheous thumb --help | -h\n"
   echo
 
@@ -249,8 +249,12 @@ hasheous_thumb_usage() {
     printf "    %s\n" "Default: hasheous"
     echo
 
+    printf "  %s\n" "--thegamesdb-id ID"
+    printf "    Get the image for this TheGamesDB game ID, such as one search lists, instead\n    of a ROM's. Saved as ID-KIND, e.g. 136-boxart.jpg. Pick the image with\n    --image.\n"
+    echo
+
     printf "  %s\n" "--image, -i KIND"
-    printf "    Which TheGamesDB image to get, with --source thegamesdb\n"
+    printf "    Which TheGamesDB image to get, with --source thegamesdb or --thegamesdb-id\n"
     printf "    %s\n" "Allowed: boxart, fanart, screenshot, clearlogo, banner, titlescreen"
     printf "    %s\n" "Default: boxart"
     echo
@@ -267,13 +271,14 @@ hasheous_thumb_usage() {
     printf "%s\n" "Arguments:"
 
     printf "  %s\n" "ROM..."
-    printf "    A ROM file to hash, or a CRC32, MD5, SHA-1, or SHA-256 hash. A .zip must\n    hold one file. Give several to save them all, skipping any saved before.\n"
+    printf "    A ROM file to hash, or a CRC32, MD5, SHA-1, or SHA-256 hash. A .zip must\n    hold one file. Give several to save them all, skipping any saved before.\n    Leave out with --thegamesdb-id.\n"
     echo
 
     printf "%s\n" "Examples:"
     printf "  hasheous thumb \"Super Mario World (USA).sfc\"\n"
     printf "  hasheous thumb \"Super Mario World (USA).sfc\" --target thumbnails\n"
     printf "  hasheous thumb roms/*.zip --target thumbnails\n"
+    printf "  hasheous thumb --thegamesdb-id 136 --image screenshot\n"
     printf "  hasheous thumb b19ed489 --output smw.jpg\n"
     printf "  hasheous thumb b19ed489 --source thegamesdb --image screenshot\n"
     printf "  hasheous thumb b19ed489 -o - | kitty +kitten icat\n"
@@ -1413,20 +1418,25 @@ hasheous_target_body() {
 }
 
 hasheous_thegamesdb_image() {
-  local id images file
+  local id
 
   id=$(jq -r "$(hasheous_jq_defs) first(mapped[] | select(.source == \"TheGamesDb\") | .id) // empty" <<<"$1")
   if [[ -z $id ]]; then
     hasheous_fail 5 "$(jq -r '.name // "this ROM"' <<<"$1") isn't in TheGamesDB"
   fi
+  hasheous_thegamesdb_image_path "$id" "$2" "$(jq -r '.name // "this ROM"' <<<"$1")"
+}
 
-  images=$(hasheous_api GET "/MetadataProxy/TheGamesDB/Games/Images$(hasheous_query id "$id" pageSize 50)")
-  file=$(jq -r --arg id "$id" --arg kind "$2" '
+hasheous_thegamesdb_image_path() {
+  local images file
+
+  images=$(hasheous_api GET "/MetadataProxy/TheGamesDB/Games/Images$(hasheous_query id "$1" pageSize 50)")
+  file=$(jq -r --arg id "$1" --arg kind "$2" '
     [.data.images[$id][]? | select(.type == $kind)]
     | (map(select(.side == "front")) + .)
     | first.filename // empty' <<<"$images")
   if [[ -z $file ]]; then
-    hasheous_fail 5 "no $2 for $(jq -r '.name // "this ROM"' <<<"$1") in TheGamesDB"
+    hasheous_fail 5 "no $2 for $3 in TheGamesDB"
   fi
 
   echo "/MetadataProxy/TheGamesDB/Images/original/$file"
@@ -1446,20 +1456,28 @@ hasheous_thegamesdb_platforms() {
 }
 
 hasheous_thumb() {
-  local target=$1
+  local target=${1:-} id=${args[--thegamesdb-id]:-}
   local output=${args[--output]:-} dir=${args[--target]:-}
-  local type json name link base tmp
+  local type="" json name link base="" tmp
 
-  type=$(hasheous_target_type "$target")
-  json=$(hasheous_find "$(hasheous_query returnFields Attributes,Metadata)" "$(hasheous_target_body "$target" "$type")" hasheous_target_headerless "$target" "$type")
-  name=$(jq -r '.name // "thumbnail"' <<<"$json")
-  if [[ ${args[--source]} == thegamesdb ]]; then
-    link=$(hasheous_thegamesdb_image "$json" "${args[--image]}")
+  if [[ -n $id ]]; then
+    # Without a ROM, there's no game name to go on, so the file is named
+    # after the ID and the kind of image, e.g. 136-boxart.jpg.
+    name="TheGamesDB game $id"
+    link=$(hasheous_thegamesdb_image_path "$id" "${args[--image]}" "game $id")
+    base=$id-${args[--image]}
   else
-    link=$(jq -r 'first(.attributes[]? | select(.attributeType == "ImageId" and .link != null) | .link) // empty' <<<"$json")
-  fi
-  if [[ -z $link ]]; then
-    hasheous_fail 5 "no thumbnail for $name"
+    type=$(hasheous_target_type "$target")
+    json=$(hasheous_find "$(hasheous_query returnFields Attributes,Metadata)" "$(hasheous_target_body "$target" "$type")" hasheous_target_headerless "$target" "$type")
+    name=$(jq -r '.name // "thumbnail"' <<<"$json")
+    if [[ ${args[--source]} == thegamesdb ]]; then
+      link=$(hasheous_thegamesdb_image "$json" "${args[--image]}")
+    else
+      link=$(jq -r 'first(.attributes[]? | select(.attributeType == "ImageId" and .link != null) | .link) // empty' <<<"$json")
+    fi
+    if [[ -z $link ]]; then
+      hasheous_fail 5 "no thumbnail for $name"
+    fi
   fi
 
   if [[ -n $output ]]; then
@@ -1476,7 +1494,9 @@ hasheous_thumb() {
   # Without --output, name the file after the ROM, or the game for a hash,
   # and give it the extension the image's contents call for. --target sets
   # the folder it goes in.
-  if [[ $type == file || $type == zip ]]; then
+  if [[ -n $base ]]; then
+    :
+  elif [[ $type == file || $type == zip ]]; then
     base=${target##*/}
     base=${base%.*}
   else
@@ -1619,6 +1639,18 @@ hasheous_thumb_command() {
 
   if [[ -n $dir && -e $dir && ! -d $dir ]]; then
     hasheous_fail 2 "not a folder: $dir"
+  fi
+
+  if [[ -n ${args[--thegamesdb-id]:-} ]]; then
+    if ((${#targets[@]} > 0)); then
+      hasheous_fail 2 "give a ROM or --thegamesdb-id, not both"
+    fi
+    hasheous_thumb
+    return
+  fi
+
+  if ((${#targets[@]} == 0)); then
+    hasheous_fail 2 "missing required argument: ROM, or --thegamesdb-id"
   fi
 
   if ((${#targets[@]} == 1)); then
@@ -2398,6 +2430,18 @@ hasheous_thumb_parse_requirements() {
         fi
         ;;
 
+      --thegamesdb-id)
+
+        if [[ -n ${2+x} ]]; then
+          args['--thegamesdb-id']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--thegamesdb-id requires an argument: --thegamesdb-id ID" >&2
+          exit 1
+        fi
+        ;;
+
       --image | -i)
 
         if [[ -n ${2+x} ]]; then
@@ -2461,14 +2505,16 @@ hasheous_thumb_parse_requirements() {
     esac
   done
 
-  if [[ -z ${args['rom']+x} ]]; then
-    printf "missing required argument: ROM\nusage: hasheous thumb ROM... [OPTIONS]\n" >&2
-
-    exit 1
-  fi
-
   [[ -n ${args['--source']:-} ]] || args['--source']="hasheous"
   [[ -n ${args['--image']:-} ]] || args['--image']="boxart"
+
+  if [[ -v args['--thegamesdb-id'] ]]; then
+    validation_output="$(validate_positive_integer "${args['--thegamesdb-id']:-}")"
+    if [[ -n "${validation_output}" ]]; then
+      printf "validation error in %s:\n%s\n" "--thegamesdb-id ID" "$validation_output" >&2
+      exit 1
+    fi
+  fi
 
   if [[ ${args['--source']:-} ]] && [[ ! ${args['--source']:-} =~ ^(hasheous|thegamesdb)$ ]]; then
     printf "%s\n" "--source must be one of: hasheous, thegamesdb" >&2
@@ -3590,6 +3636,16 @@ hasheous_thumb_completion() {
         completion_blocked_flags["--source"]=1
 
         ;;
+      --thegamesdb-id)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--thegamesdb-id"]=1
+
+        ;;
       --image | -i)
         shift
         if [[ $# -eq 0 ]]; then
@@ -3644,6 +3700,7 @@ hasheous_thumb_completion() {
     completion_flag_candidates --force "$completion_current" --force -f
     completion_flag_candidates --refresh "$completion_current" --refresh -r
     completion_flag_candidates --source "$completion_current" --source -s
+    completion_flag_candidates --thegamesdb-id "$completion_current" --thegamesdb-id
     completion_flag_candidates --image "$completion_current" --image -i
     completion_flag_candidates --type "$completion_current" --type
   fi

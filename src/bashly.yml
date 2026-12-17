@@ -149,9 +149,8 @@ commands:
   group: Browse
   args:
   - name: rom
-    required: true
     repeatable: true
-    help: A ROM file to hash, or a CRC32, MD5, SHA-1, or SHA-256 hash. A .zip must hold one file. Give several to save them all, skipping any saved before.
+    help: A ROM file to hash, or a CRC32, MD5, SHA-1, or SHA-256 hash. A .zip must hold one file. Give several to save them all, skipping any saved before. Leave out with --thegamesdb-id.
     completions:
       options: [files]
   flags:
@@ -181,10 +180,14 @@ commands:
     help: Where to get the image from
     allowed: [hasheous, thegamesdb]
     default: hasheous
+  - long: --thegamesdb-id
+    arg: id
+    help: Get the image for this TheGamesDB game ID, such as one search lists, instead of a ROM's. Saved as ID-KIND, e.g. 136-boxart.jpg. Pick the image with --image.
+    validate: positive_integer
   - long: --image
     short: -i
     arg: kind
-    help: Which TheGamesDB image to get, with --source thegamesdb
+    help: Which TheGamesDB image to get, with --source thegamesdb or --thegamesdb-id
     allowed: [boxart, fanart, screenshot, clearlogo, banner, titlescreen]
     default: boxart
   - long: --type
@@ -195,6 +198,7 @@ commands:
   - hasheous thumb "Super Mario World (USA).sfc"
   - hasheous thumb "Super Mario World (USA).sfc" --target thumbnails
   - hasheous thumb roms/*.zip --target thumbnails
+  - hasheous thumb --thegamesdb-id 136 --image screenshot
   - hasheous thumb b19ed489 --output smw.jpg
   - hasheous thumb b19ed489 --source thegamesdb --image screenshot
   - hasheous thumb b19ed489 -o - | kitty +kitten icat

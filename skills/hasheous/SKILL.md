@@ -40,7 +40,8 @@ allowed-tools: Bash(hasheous lookup:*) Bash(hasheous search:*) Bash(hasheous thu
 1. Run `hasheous thumb FILE -t DIR` to save the image Hasheous has, usually box art, into `DIR`. Tell the user the path it printed. For several ROMs, pass them all, e.g. `hasheous thumb roms/*.zip -t DIR`: ROMs without an image are reported and skipped, and images saved before are skipped, so running it again fills in what's missing.
 2. If it exits 5 with "no thumbnail", or the user wants a different image, try TheGamesDB: `hasheous thumb FILE -t DIR --source thegamesdb --image boxart`. `--image` also takes `fanart`, `screenshot`, `clearlogo`, `banner`, and `titlescreen`.
 3. If the file exists already, `thumb` stops with exit 2. Ask the user before adding `--force`, or pick another folder.
-4. A `.zip` holding several files can't be used with `thumb`; ask the user which file inside it they mean, and pass its hash from `unzip -v ZIP` with `--type crc`.
+4. With no ROM file or hash, but a TheGamesDB ID (for example from `hasheous search`), run `hasheous thumb --thegamesdb-id ID -t DIR`, adding `--image` for a kind other than box art.
+5. A `.zip` holding several files can't be used with `thumb`; ask the user which file inside it they mean, and pass its hash from `unzip -v ZIP` with `--type crc`.
 
 ### Find a game by title
 
@@ -56,7 +57,7 @@ Run `hasheous platforms "NAME"` with words from the platform's full name, e.g. `
 |---|---|---|
 | `lookup FILE\|HASH` | Identify a ROM. A file is hashed with MD5 and SHA-1, plus CRC32 when `crc32` or `gzip` is installed. With `unzip`, a `.zip` has each file inside looked up, under a `==> NAME <==` heading when there are several. A file that doesn't match is retried without its iNES or 512-byte copier header; a hash's type is told by its length (8 CRC32, 32 MD5, 40 SHA-1, 64 SHA-256). | `--sources TOSEC,NoIntros,...`, `--fields Platform,Metadata,...`, `--id IGDB` (print only that ID), `--description` (only the game's AI-written description, in Markdown), `--type file\|crc\|md5\|sha1\|sha256`, `--json` |
 | `search TITLE` | Find games by title in TheGamesDB, with their TheGamesDB IDs. Needs a Hasheous client API key (from an app registered on hasheous.org, not a TheGamesDB key); when it exits 3 saying so, ask the user to run `hasheous config set client_api_key` themselves. | `--platform NAME`, `--page`, `--json` |
-| `thumb FILE\|HASH` | Save the ROM's thumbnail (usually box art) as `ROM-NAME.jpg`, or `GAME-NAME.jpg` for a hash, in the current folder. Tell the user where it went. | `--source thegamesdb` with `--image boxart\|fanart\|screenshot\|clearlogo\|banner\|titlescreen`, `--target DIR` (folder for the default name, created if needed), `--output PATH\|-`, `--force` (replace), `--type` |
+| `thumb FILE\|HASH` | Save the ROM's thumbnail (usually box art) as `ROM-NAME.jpg`, or `GAME-NAME.jpg` for a hash, in the current folder. Tell the user where it went. | `--source thegamesdb` with `--image boxart\|fanart\|screenshot\|clearlogo\|banner\|titlescreen`, `--thegamesdb-id ID` (instead of a ROM), `--target DIR` (folder for the default name, created if needed), `--output PATH\|-`, `--force` (replace), `--type` |
 | `platforms [NAME]` | Platforms in the database, or those whose name contains `NAME`, ignoring case (fetches them all, then caches them for a day). Names are spelled out, so search for words, not abbreviations: `"super nintendo"`, not `snes`. | `--page`, `--take`, `--refresh` (with `NAME`, skip the cache), `--json` |
 | `status` | Check the server is up | |
 | `config show` | Settings in effect (API keys masked). `hasheous config set --help` says what each setting is, including the difference between `api_key` and `client_api_key`. | |

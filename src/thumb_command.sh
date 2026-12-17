@@ -7,6 +7,18 @@ if [[ -n $dir && -e $dir && ! -d $dir ]]; then
   hasheous_fail 2 "not a folder: $dir"
 fi
 
+if [[ -n ${args[--thegamesdb-id]:-} ]]; then
+  if ((${#targets[@]} > 0)); then
+    hasheous_fail 2 "give a ROM or --thegamesdb-id, not both"
+  fi
+  hasheous_thumb
+  return
+fi
+
+if ((${#targets[@]} == 0)); then
+  hasheous_fail 2 "missing required argument: ROM, or --thegamesdb-id"
+fi
+
 if ((${#targets[@]} == 1)); then
   hasheous_thumb "${targets[0]}"
   return

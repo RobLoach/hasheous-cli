@@ -109,6 +109,7 @@ hasheous thumb b19ed489 -o smw.jpg                         # a hash's thumbnail,
 hasheous thumb game.bin -t thumbnails                      # save it in the thumbnails folder
 hasheous thumb roms/*.zip -t thumbnails                    # save them all, skipping any saved before
 hasheous thumb game.bin -s thegamesdb -i screenshot        # a screenshot from TheGamesDB
+hasheous thumb --thegamesdb-id 136                         # box art by TheGamesDB ID, e.g. from search
 hasheous search "super mario world"                        # find games by title (needs a client API key)
 hasheous search zelda --platform "super nintendo"
 hasheous platforms                                         # platforms Hasheous knows about
@@ -119,7 +120,7 @@ hasheous status                                            # check that the serv
 
 `lookup` takes a file, which it hashes with MD5 and SHA-1 (and CRC32, when `crc32` or `gzip` is installed), or a hash, whose type it tells by its length. With `unzip` installed, a `.zip` has each file inside it looked up instead. When a file doesn't match, and it has a 16-byte iNES header or a 512-byte copier header (common on SNES `.smc` dumps), it's looked up again without the header.
 
-`thumb` saves the image Hasheous has for a ROM, usually its box art. It's named after the ROM file, or the game's name for a hash, with the image's extension, in the current folder, or the folder given with `--target` (created if needed). It won't replace a file unless you add `--force`, and `--output -` writes it to stdout. `--source thegamesdb` gets an image from TheGamesDB instead, picked with `--image`: `boxart` (the front, by default), `fanart`, `screenshot`, `clearlogo`, `banner`, or `titlescreen`.
+`thumb` saves the image Hasheous has for a ROM, usually its box art. It's named after the ROM file, or the game's name for a hash, with the image's extension, in the current folder, or the folder given with `--target` (created if needed). It won't replace a file unless you add `--force`, and `--output -` writes it to stdout. `--thegamesdb-id ID` gets an image for a TheGamesDB game ID, such as one `search` lists, without a ROM, and saves it as `ID-KIND`, e.g. `136-boxart.jpg`. `--source thegamesdb` gets an image from TheGamesDB instead, picked with `--image`: `boxart` (the front, by default), `fanart`, `screenshot`, `clearlogo`, `banner`, or `titlescreen`.
 
 `search TITLE` finds games by title in TheGamesDB, through Hasheous, and lists their TheGamesDB IDs. `--platform NAME` keeps games on the platforms whose name contains `NAME`. Hasheous only allows searches from registered apps, so it needs a Hasheous client API key, sent as `X-Client-API-Key`. It's the key Hasheous gives apps such as Gaseous and RomM, not a key from TheGamesDB or IGDB, which Hasheous wouldn't accept: create one on hasheous.org, under an app's Client API Keys, then save it with `hasheous config set client_api_key`.
 

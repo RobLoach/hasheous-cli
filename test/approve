@@ -302,6 +302,16 @@ describe "thumb"
     approve "sent" "sent_thumb_thegamesdb"
     approve "od -An -c -N4 'tmp/tgdb/Jumpman Junior.jpg'" "thumb_thegamesdb_saved"
 
+  it "saves an image by TheGamesDB ID, without a ROM"
+    approve "hasheous thumb --thegamesdb-id 24326 -t tmp/tgdb-id" "thumb_thegamesdb_id"
+    approve "sent" "sent_thumb_thegamesdb_id"
+    approve "hasheous thumb --thegamesdb-id 24326 -i clearlogo -t tmp/tgdb-id" "thumb_thegamesdb_id_no_image"
+    expect_exit_code 5
+    approve "hasheous thumb 5d7550788a4d1b47ad81fbbbf5c615a9 --thegamesdb-id 24326" "thumb_thegamesdb_id_and_rom"
+    expect_exit_code 2
+    approve "hasheous thumb" "thumb_no_rom"
+    expect_exit_code 2
+
   it "explains a missing TheGamesDB image"
     approve "hasheous thumb 5d7550788a4d1b47ad81fbbbf5c615a9 -s thegamesdb -i clearlogo -t tmp/tgdb" "thumb_thegamesdb_no_image"
     expect_exit_code 5
