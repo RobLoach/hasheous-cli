@@ -1,10 +1,28 @@
 ## Look up the hashes in BODY, a JSON object for /Lookup/ByHash, and print
 ## the JSON response. When nothing matches, run COMMAND, if given, for the
 ## hashes without the ROM's header, and try those.
+##
+## Answers are kept in the cache folder, under BODY and QUERY: a match for a
+## week, and no match for a day, as Hasheous adds ROMs over time. --refresh
+## asks Hasheous again anyway.
 ## Usage: hasheous_find QUERY BODY [COMMAND...]
 hasheous_find() {
-  local query=$1 body=$2
+  local query=$1 body=$2 cache miss
   shift 2
+
+  cache=$(hasheous_cache_file "lookups/$(hasheous_md5 <<<"$query $body")")
+  miss=${cache%.json}.miss
+  if [[ -z ${args[--refresh]:-} ]]; then
+    if hasheous_cache_fresh "$cache" 10080 && jq -e 'type == "object"' "$cache" >/dev/null 2>&1; then
+      cat "$cache"
+      return
+    fi
+    if hasheous_cache_fresh "$miss" 1440; then
+      hasheous_status=404
+      hasheous_body=$(<"$miss")
+      hasheous_response
+    fi
+  fi
 
   hasheous_request POST "/Lookup/ByHash$query" "$body"
   if [[ $hasheous_status == 404 ]] && (($# > 0)); then
@@ -12,6 +30,13 @@ hasheous_find() {
     if [[ -n $body ]]; then
       hasheous_request POST "/Lookup/ByHash$query" "$body"
     fi
+  fi
+
+  if [[ $hasheous_status == 2?? ]] && jq -e 'type == "object"' >/dev/null 2>&1 <<<"$hasheous_body"; then
+    hasheous_cache_write "$cache" <<<"$hasheous_body" >/dev/null
+    rm -f "$miss"
+  elif [[ $hasheous_status == 404 ]]; then
+    hasheous_cache_write "$miss" <<<"$hasheous_body" >/dev/null
   fi
   hasheous_response
 }

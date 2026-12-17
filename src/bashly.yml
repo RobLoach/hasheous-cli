@@ -103,6 +103,9 @@ commands:
     short: -d
     help: Print only the game's description, which Hasheous writes with AI
     conflicts: [--json, --id]
+  - long: --refresh
+    short: -r
+    help: Ask Hasheous again, instead of using lookups cached in the last week
   - long: --json
     short: -j
     help: Print JSON instead of a summary
@@ -169,6 +172,9 @@ commands:
   - long: --force
     short: -f
     help: Replace the output file if it exists
+  - long: --refresh
+    short: -r
+    help: Ask Hasheous again, instead of using lookups cached in the last week
   - long: --source
     short: -s
     arg: source

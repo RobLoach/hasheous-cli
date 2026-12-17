@@ -23,6 +23,7 @@ allowed-tools: Bash(hasheous lookup:*) Bash(hasheous search:*) Bash(hasheous thu
 - **Ask before changing anything.** Get the user's go-ahead before `config set`, `thumb --force` (it replaces an existing file), and `hasheous api` with POST to anything other than `/Lookup/ByHash`. Lookups, and `thumb` without `--force`, are always fine; `thumb` only creates new files.
 - **Read with `--json`.** Add `--json` and parse with `jq` when you need data. Leave it off when the user just wants to see the result.
 - **A 404 means no match.** Exit code 5 with "not found in any signature database" means Hasheous doesn't know that ROM; it's not an error to retry.
+- **Lookups are cached.** `lookup` and `thumb` reuse what Hasheous said about a ROM in the last week (a day for no match), so looking again is quick. Add `--refresh` only when the user says Hasheous has changed, or asks for fresh results.
 - **Exit code 7 means slow down.** Hasheous limits requests, and `hasheous` has already waited and retried. When looking up many files, pause before carrying on (the error says how long), and don't run several `hasheous` commands at once.
 - `-u`, `-k`, and `-c` go before the command: `hasheous -c FILE lookup game.bin`.
 

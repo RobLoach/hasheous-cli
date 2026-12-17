@@ -147,6 +147,10 @@ Commands print aligned tables. Add `--json` (or `-j`) to get JSON, for use with 
 hasheous lookup game.bin --fields Metadata --json | jq -r '.metadata[] | select(.status == "Mapped") | "\(.source) \(.id)"'
 ```
 
+### Cache
+
+`lookup` and `thumb` keep what Hasheous says about each ROM in `~/.cache/hasheous` (or `$XDG_CACHE_HOME/hasheous`): a match for a week, and no match for a day, as Hasheous adds ROMs over time. Looking through a collection again, or getting thumbnails after a lookup, doesn't ask Hasheous again. Add `--refresh` to ask anyway. `platforms NAME` keeps the platform list for a day.
+
 ### Rate limits
 
 Hasheous limits how many requests can be made in a minute. When it says to slow down, `hasheous` waits as long as Hasheous asks, up to a minute, and tries again, up to 3 times, saying so on stderr. If that isn't enough, it exits 7.

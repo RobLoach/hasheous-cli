@@ -63,9 +63,11 @@ export -f fake_fetch
 # hasheous_request and hasheous_fetch, showing stderr in the output and the
 # home directory as ~. Each command gets its own bash, because approvals.bash
 # runs commands where set -e is ignored, and hasheous relies on it to stop at
-# errors.
+# errors. Lookups cached by earlier commands are cleared first, unless
+# keep_cache is set, so each test sees the requests it makes.
 hasheous() {
   : >tmp/requests
+  [[ -n ${keep_cache:-} ]] || rm -rf "$HOME"/.cache/hasheous/*/lookups
   bash -c 'source ../hasheous; hasheous_request() { fake_request "$@"; }; hasheous_fetch() { fake_fetch "$@"; }; start "$@"' hasheous "$@" 2>&1 | sed "s|$HOME|~|g"
   return "${PIPESTATUS[0]}"
 }
@@ -146,6 +148,17 @@ describe "lookup"
     hasheous lookup tmp/rom.sfc >/dev/null || true
     approve "sent" "sent_lookup_no_header"
     approve "md5sum <tmp/rom.sfc" "rom_sfc_md5"
+
+  it "keeps lookups in the cache, a match for a week, and no match for a day"
+    hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9 00000000000000000000000000000000 >/dev/null || true
+    approve "keep_cache=1 hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9 00000000000000000000000000000000" "lookup_cached"
+    expect_exit_code 5
+    approve "sent" "sent_lookup_cached"
+    keep_cache=1 hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9 00000000000000000000000000000000 --refresh >/dev/null || true
+    approve "sent" "sent_lookup_refresh"
+    touch -d '2 days ago' "$HOME"/.cache/hasheous/hasheous.org/lookups/*.miss
+    keep_cache=1 hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9 00000000000000000000000000000000 >/dev/null || true
+    approve "sent" "sent_lookup_stale_miss"
 
   it "passes --sources along"
     hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9 --sources TOSEC,NoIntros >/dev/null || true
