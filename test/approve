@@ -371,8 +371,20 @@ describe "commands"
   it "says when no platform matches"
     approve "hasheous platforms atari"
 
-  it "checks the server"
-    approve "hasheous status"
+  it "shows the server, the settings, and the tools it needs"
+    # The first line and the tools' versions depend on the computer.
+    approve "hasheous status | sed '1d;/^Dependencies:/,\$d'" "status"
+    approve "hasheous status | awk '\$1 == \"TOOL\" || \$1 == \"jq\" { print \$1, \$2 }'" "status_tools"
+
+  it "only says whether the API keys are set"
+    approve "HASHEOUS_API_KEY=secret-user-key HASHEOUS_CLIENT_API_KEY=secret-client-key hasheous status | grep -e 'API key' -e secret" "status_keys"
+
+  it "fails after showing everything, when the server can't be reached"
+    approve "{ HASHEOUS_URL=http://127.0.0.1:1 HASHEOUS_HTTP_CLIENT=curl bash -c 'source ../hasheous; start status' 2>&1 >/dev/null; echo \"exit \$?\"; } | cut -d : -f 1-3" "status_unreachable"
+
+  it "fails after showing everything, when the config file has a bad value"
+    printf 'timeout: soon\n' >tmp/bad-config.yaml
+    approve "{ hasheous -c tmp/bad-config.yaml status; echo \"exit \$?\"; } | grep -e Server -e Timeout -e 'hasheous:' -e exit" "status_bad_config"
 
   it "calls any endpoint"
     approve "hasheous api GET '/api/v1/Lookup/Platforms?PageNumber=1&PageSize=3' | jq -c '.objects[] | {id, name}'" "api_get"
@@ -383,7 +395,7 @@ describe "commands"
 
 describe "errors"
   it "explains a rejected API key"
-    approve "fake_status=401 fake_body='' hasheous status" "error_api_key"
+    approve "fake_status=401 fake_body='' hasheous api GET /Healthcheck" "error_api_key"
     expect_exit_code 4
 
   it "explains a bad request"
@@ -392,7 +404,7 @@ describe "errors"
 
   it "explains a server it cannot reach"
     allow_diff ": Failed to connect.*"
-    approve "HASHEOUS_URL=http://127.0.0.1:1 HASHEOUS_HTTP_CLIENT=curl bash -c 'source ../hasheous; start status'" "error_connect"
+    approve "HASHEOUS_URL=http://127.0.0.1:1 HASHEOUS_HTTP_CLIENT=curl bash -c 'source ../hasheous; start api GET /Healthcheck'" "error_connect"
     expect_exit_code 6
 
   it "waits and tries again when Hasheous limits requests"
@@ -421,7 +433,7 @@ CURL
     # long it would wait.
     limited() {
       rm -f tmp/curl-count
-      PATH=$PWD/tmp/ratelimit:$PATH HASHEOUS_HTTP_CLIENT=curl FAKE_LIMITED=$1 FAKE_WAIT=${2:-} bash -c 'source ../hasheous; sleep() { echo "(slept $1s)" >&2; }; start status' 2>&1
+      PATH=$PWD/tmp/ratelimit:$PATH HASHEOUS_HTTP_CLIENT=curl FAKE_LIMITED=$1 FAKE_WAIT=${2:-} bash -c 'source ../hasheous; sleep() { echo "(slept $1s)" >&2; }; start api GET /Healthcheck' 2>&1
     }
     approve "limited 2 5" "rate_limit_retry"
     approve "limited 2" "rate_limit_backoff"
@@ -438,5 +450,5 @@ CURL
     mkdir -p tmp/busybox
     printf '#!/bin/sh\necho "BusyBox v1.36.1 multi-call binary." >&2\nexit 1\n' >tmp/busybox/wget
     chmod +x tmp/busybox/wget
-    approve "PATH=\$PWD/tmp/busybox:\$PATH HASHEOUS_HTTP_CLIENT=wget hasheous status" "error_busybox_wget"
+    approve "PATH=\$PWD/tmp/busybox:\$PATH HASHEOUS_HTTP_CLIENT=wget hasheous api GET /Healthcheck" "error_busybox_wget"
     expect_exit_code 1

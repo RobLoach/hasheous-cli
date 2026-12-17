@@ -16,7 +16,7 @@ allowed-tools: Bash(hasheous lookup:*) Bash(hasheous search:*) Bash(hasheous thu
 ## Before you start
 
 1. Run `command -v hasheous`. If it prints nothing, the CLI wasn't installed with this skill; follow [Install hasheous](#install-hasheous) below.
-2. It uses https://hasheous.org without any setup, and lookups need no API key. If a command fails with a config error, run `hasheous config show` and tell the user what it says. Never ask for, print, or read the API keys or the config file.
+2. It uses https://hasheous.org without any setup, and lookups need no API key. If a command fails with a config error, or something seems wrong, run `hasheous status` and tell the user what it says: it shows the server, the settings, and any missing tools. Never ask for, print, or read the API keys or the config file.
 
 ## Rules
 
@@ -59,7 +59,7 @@ Run `hasheous platforms "NAME"` with words from the platform's full name, e.g. `
 | `search TITLE` | Find games by title in TheGamesDB, with their TheGamesDB IDs. Needs a Hasheous client API key (from an app registered on hasheous.org, not a TheGamesDB key); when it exits 3 saying so, ask the user to run `hasheous config set client_api_key` themselves. | `--platform NAME`, `--page`, `--json` |
 | `thumb FILE\|HASH` | Save the ROM's thumbnail (usually box art) as `ROM-NAME.jpg`, or `GAME-NAME.jpg` for a hash, in the current folder. Tell the user where it went. | `--source thegamesdb` with `--image boxart\|fanart\|screenshot\|clearlogo\|banner\|titlescreen`, `--thegamesdb-id ID` (instead of a ROM), `--target DIR` (folder for the default name, created if needed), `--output PATH\|-`, `--force` (replace), `--type` |
 | `platforms [NAME]` | Platforms in the database, or those whose name contains `NAME`, ignoring case (fetches them all, then caches them for a day). Names are spelled out, so search for words, not abbreviations: `"super nintendo"`, not `snes`. | `--page`, `--take`, `--refresh` (with `NAME`, skip the cache), `--json` |
-| `status` | Check the server is up | |
+| `status` | Whether the server is up, the settings in effect (API keys only shown as set or not), and which tools are installed, with what each is for. Exits 6 if the server can't be reached, or 3 if the config file has a problem. | |
 | `config show` | Settings in effect (API keys masked). `hasheous config set --help` says what each setting is, including the difference between `api_key` and `client_api_key`. | |
 | `api METHOD PATH` | Any [API](https://hasheous.org/swagger/index.html) endpoint, relative to `/api/v1` | `--data JSON\|@FILE\|-` |
 

@@ -1,0 +1,8 @@
+
+Server:          https://hasheous.org, up
+Config file:     none found
+API key:         not set
+Client API key:  not set
+Timeout:         30s
+HTTP client:     curl
+Cache:           ~/.cache/hasheous/hasheous.org

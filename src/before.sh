@@ -4,6 +4,6 @@ case $action in
   completions) ;;
   # `config set` may create the config file, or fix a bad value in it.
   # `config show` shows the settings before saying what is wrong with them.
-  "config set" | "config show") hasheous_settings_resolve lenient ;;
+  "config set" | "config show" | status) hasheous_settings_resolve lenient ;;
   *) hasheous_settings_resolve ;;
 esac

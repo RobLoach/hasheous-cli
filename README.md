@@ -20,12 +20,23 @@ TheGamesDb   24326    https://thegamesdb.net/game.php?id=24326
 
 ## Requirements
 
-- Bash 4.3+
-- `curl` or GNU `wget` 1.15+ (BusyBox wget is not supported)
-- [`jq`](https://jqlang.org)
-- `md5sum` and `sha1sum`, or `md5` and `shasum` on macOS, to look up files
-- `crc32` or `gzip` (optional), to also send a file's CRC32
-- `unzip` (optional), to look up the files inside a `.zip`
+Needed for everything:
+
+- [Bash](https://www.gnu.org/software/bash/) 4.3 or newer
+- [curl](https://curl.se), or [GNU Wget](https://www.gnu.org/software/wget/) 1.15 or newer (BusyBox's `wget` won't do)
+- [jq](https://jqlang.org)
+
+Needed to look up ROM files, rather than hashes:
+
+- `md5sum`, or `md5` on macOS
+- `sha1sum`, or `shasum` on macOS
+
+Optional:
+
+- `crc32` or `gzip`, to send a file's CRC32 as well
+- `unzip`, to look up the files inside a `.zip`, rather than the `.zip` itself
+
+Run `hasheous status` to see which of these are installed.
 
 ### Platforms
 
@@ -94,7 +105,7 @@ The `--url`, `--api-key`, and `--config` flags go before the command:
 hasheous -u https://hasheous.example.com status
 ```
 
-Verify configuration with `hasheous config show`.
+Verify configuration with `hasheous config show`, or `hasheous status`, which also checks the server and the tools `hasheous` uses.
 
 ## Usage
 
@@ -123,7 +134,7 @@ hasheous search zelda --platform "super nintendo"
 hasheous platforms                                         # platforms Hasheous knows about
 hasheous platforms --take 100 --page 2
 hasheous platforms nintendo                                # platforms whose name contains this
-hasheous status                                            # check that the server is up
+hasheous status                                            # server, settings, and installed tools
 ```
 
 `lookup` takes a file, which it hashes with MD5 and SHA-1 (and CRC32, when `crc32` or `gzip` is installed), or a hash, whose type it tells by its length. With `unzip` installed, a `.zip` has each file inside it looked up instead. When a file doesn't match, and it has a 16-byte iNES header or a 512-byte copier header (common on SNES `.smc` dumps), it's looked up again without the header.
