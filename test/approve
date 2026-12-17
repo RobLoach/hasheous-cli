@@ -85,7 +85,10 @@ describe "config"
     approve "hasheous config set url https://hasheous.example.com"
     approve "echo abcd1234efgh | hasheous config set api_key"
     approve "cat ~/.config/hasheous/hasheous-cli.yaml" "config_file"
-    approve "ls -l ~/.config/hasheous/hasheous-cli.yaml | cut -c1-10" "config_file_permissions"
+    # Windows has no Unix permissions, so chmod does nothing there.
+    if [[ $OSTYPE != msys && $OSTYPE != cygwin ]]; then
+      approve "ls -l ~/.config/hasheous/hasheous-cli.yaml | cut -c1-10" "config_file_permissions"
+    fi
     approve "hasheous config show" "config_show_saved"
 
   it "prefers flags, then environment variables, to the config file"
