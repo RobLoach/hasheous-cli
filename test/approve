@@ -153,7 +153,7 @@ fi
     approve "sent" "sent_lookup_ines_header"
     hasheous lookup tmp/rom.sfc >/dev/null || true
     approve "sent" "sent_lookup_no_header"
-    approve "md5sum <tmp/rom.sfc" "rom_sfc_md5"
+    approve "md5sum <tmp/rom.sfc | cut -d ' ' -f 1" "rom_sfc_md5"
 
   it "keeps lookups in the cache, a match for a week, and no match for a day"
     hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9 00000000000000000000000000000000 >/dev/null || true
@@ -294,7 +294,7 @@ describe "thumb"
 
   it "saves to --output, or stdout"
     approve "hasheous thumb 5d7550788a4d1b47ad81fbbbf5c615a9 -o tmp/jumpman.png" "thumb_output"
-    approve "hasheous thumb 5d7550788a4d1b47ad81fbbbf5c615a9 -o - | od -An -c -N4" "thumb_stdout"
+    approve "hasheous thumb 5d7550788a4d1b47ad81fbbbf5c615a9 -o - | head -c 4 | od -An -tx1 | tr -d ' \\n'; echo" "thumb_stdout"
 
   it "saves to a --target folder, creating it"
     approve "hasheous thumb 5d7550788a4d1b47ad81fbbbf5c615a9 --target tmp/thumbs/c64/" "thumb_target"
@@ -312,7 +312,7 @@ describe "thumb"
   it "saves the front box art from TheGamesDB"
     approve "hasheous thumb 5d7550788a4d1b47ad81fbbbf5c615a9 --source thegamesdb -t tmp/tgdb" "thumb_thegamesdb"
     approve "sent" "sent_thumb_thegamesdb"
-    approve "od -An -c -N4 'tmp/tgdb/Jumpman Junior.jpg'" "thumb_thegamesdb_saved"
+    approve "head -c 4 'tmp/tgdb/Jumpman Junior.jpg' | od -An -tx1 | tr -d ' \\n'; echo" "thumb_thegamesdb_saved"
 
   it "saves an image by TheGamesDB ID, without a ROM"
     approve "hasheous thumb --thegamesdb-id 24326 -t tmp/tgdb-id" "thumb_thegamesdb_id"
