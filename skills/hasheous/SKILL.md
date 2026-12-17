@@ -2,7 +2,7 @@
 name: hasheous
 description: Identifies retro game ROMs by their file or hash (CRC32, MD5, SHA-1, SHA-256), finds their game, platform, publisher, description, and IGDB, TheGamesDB, RetroAchievements, and other metadata IDs, and downloads their box art, screenshots, logos, and other thumbnails, using the hasheous command-line tool and the Hasheous database. Use when the user wants to identify, verify, or match a ROM, look up a ROM hash, get game info from a ROM, download cover art, box art, or a thumbnail for a game, or mentions Hasheous.
 license: MIT
-compatibility: Requires the hasheous CLI from https://github.com/robloach/hasheous-cli (Bash 4.2+, curl or GNU Wget 1.15+, and jq) and network access to hasheous.org.
+compatibility: Requires the hasheous CLI from https://github.com/robloach/hasheous-cli (Bash 4.3+, curl or GNU Wget 1.15+, and jq; on macOS, Bash from Homebrew) and network access to hasheous.org.
 metadata:
   author: Rob Loach
   version: "0.2.0"
@@ -16,7 +16,7 @@ allowed-tools: Bash(hasheous lookup:*) Bash(hasheous search:*) Bash(hasheous thu
 ## Before you start
 
 1. Run `command -v hasheous`. If it prints nothing, the CLI wasn't installed with this skill; follow [Install hasheous](#install-hasheous) below.
-2. It uses https://hasheous.org without any setup, and lookups need no API key. If a command fails with a config error, run `hasheous config show` and tell the user what it says. Never ask for, print, or read the API keys or the config file.
+2. It uses https://hasheous.org without any setup, and lookups need no API key. If a command fails with a config error, or something seems wrong, run `hasheous status` and tell the user what it says: it shows the server, the settings, and any missing tools. Never ask for, print, or read the API keys or the config file.
 
 ## Rules
 
@@ -59,7 +59,7 @@ Run `hasheous platforms "NAME"` with words from the platform's full name, e.g. `
 | `search TITLE` | Find games by title in TheGamesDB, with their TheGamesDB IDs. Needs a Hasheous client API key (from an app registered on hasheous.org, not a TheGamesDB key); when it exits 3 saying so, ask the user to run `hasheous config set client_api_key` themselves. | `--platform NAME`, `--page`, `--json` |
 | `thumb FILE\|HASH` | Save the ROM's thumbnail (usually box art) as `ROM-NAME.jpg`, or `GAME-NAME.jpg` for a hash, in the current folder. Tell the user where it went. | `--source thegamesdb` with `--image boxart\|fanart\|screenshot\|clearlogo\|banner\|titlescreen`, `--thegamesdb-id ID` (instead of a ROM), `--target DIR` (folder for the default name, created if needed), `--output PATH\|-`, `--force` (replace), `--type` |
 | `platforms [NAME]` | Platforms in the database, or those whose name contains `NAME`, ignoring case (fetches them all, then caches them for a day). Names are spelled out, so search for words, not abbreviations: `"super nintendo"`, not `snes`. | `--page`, `--take`, `--refresh` (with `NAME`, skip the cache), `--json` |
-| `status` | Check the server is up | |
+| `status` | Whether the server is up, the settings in effect (API keys only shown as set or not), and which tools are installed, with what each is for. Exits 6 if the server can't be reached, or 3 if the config file has a problem. | |
 | `config show` | Settings in effect (API keys masked). `hasheous config set --help` says what each setting is, including the difference between `api_key` and `client_api_key`. | |
 | `api METHOD PATH` | Any [API](https://hasheous.org/swagger/index.html) endpoint, relative to `/api/v1` | `--data JSON\|@FILE\|-` |
 
@@ -77,7 +77,7 @@ From `hasheous lookup ... --json`:
 This skill runs the `hasheous` CLI, which isn't part of the skill. **When you install this skill, make sure the CLI is installed in the same step**, so the skill works the first time it's used. If you find the CLI missing later, while using the skill, installing it changes the user's machine, so ask first, and only continue with a yes.
 
 1. Run `hasheous --version`. If it prints a version, the CLI is already installed: stop here, and leave it as it is. Only reinstall it when the user asks to update it.
-2. Check the requirements: `bash --version` must show 4.2 or newer, and `command -v jq` plus `command -v curl` or `command -v wget` must each print a path (wget must be GNU Wget 1.15+, not BusyBox). If something is missing, tell the user what and how to get it. Don't run a package manager yourself.
+2. Check the requirements: `bash --version` must show 4.3 or newer (macOS comes with 3.2; the user needs `brew install bash`), and `command -v jq` plus `command -v curl` or `command -v wget` must each print a path (wget must be GNU Wget 1.15+, not BusyBox). If something is missing, tell the user what and how to get it. Don't run a package manager yourself.
 3. Download the script into `~/.local/bin`:
 
    ```bash

@@ -43,3 +43,41 @@ jobs:
 
       - name: Test
         run: test/approve
+
+  macos:
+    name: Test on macOS
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # macOS comes with Bash 3.2, so hasheous needs a newer one from Homebrew.
+      - name: Install dependencies
+        run: brew install bash jq
+
+      - name: Test
+        run: bash test/approve
+
+  alpine:
+    name: Test on Alpine (BusyBox)
+    runs-on: ubuntu-latest
+    container: alpine:latest
+    steps:
+      # diffutils is only for the tests; hasheous itself uses BusyBox's tools.
+      - name: Install dependencies
+        run: apk add bash curl jq unzip gzip diffutils git
+
+      - uses: actions/checkout@v7
+
+      - name: Test
+        shell: bash
+        run: bash test/approve
+
+  windows:
+    name: Test on Windows (Git Bash)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Test
+        shell: bash
+        run: bash test/approve

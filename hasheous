@@ -25,14 +25,14 @@ hasheous_usage() {
   printf "  %s   Search TheGamesDB for games by title, through Hasheous, listing their TheGamesDB IDs. Needs a Hasheous client API key.\n" "search     "
   printf "  %s   Download a ROM's thumbnail image\n" "thumb      "
   printf "  %s   List the platforms Hasheous knows about\n" "platforms  "
-  printf "  %s   Check that the Hasheous server is up\n" "status     "
+  echo
+  printf "%s\n" "Setup Commands:"
+  printf "  %s   Show whether the server is up, the settings in effect, and which tools hasheous needs are installed\n" "status     "
+  printf "  %s   Inspect the CLI configuration\n" "config     "
+  printf "  %s   Print a shell completion script\n" "completions"
   echo
   printf "%s\n" "Advanced Commands:"
   printf "  %s   Call any Hasheous API endpoint and print the JSON response\n" "api        "
-  echo
-  printf "%s\n" "Setup Commands:"
-  printf "  %s   Inspect the CLI configuration\n" "config     "
-  printf "  %s   Print a shell completion script\n" "completions"
   echo
 
   if [[ -n "$long_usage" ]]; then
@@ -337,7 +337,7 @@ hasheous_platforms_usage() {
 }
 
 hasheous_status_usage() {
-  printf "hasheous status - Check that the Hasheous server is up\n\n"
+  printf "hasheous status - Show whether the server is up, the settings in effect, and which tools hasheous needs are installed\n\n"
 
   printf "%s\n" "Usage:"
   printf "  hasheous status\n"
@@ -1074,10 +1074,10 @@ hasheous_find() {
 hasheous_lookup() {
   local json query id description
 
-  # Return on failure explicitly: hasheous_lookup_zip runs this where set -e
-  # doesn't apply.
+  # Exit on failure explicitly, with its exit status: Bash 4.3 exits 1
+  # instead when set -e stops a subshell, as hasheous_lookup_zip runs this in.
   query=$(hasheous_lookup_query)
-  json=$(hasheous_find "$query" "$@") || return
+  json=$(hasheous_find "$query" "$@") || exit
 
   if [[ -n ${args[--id]:-} ]]; then
     id=$(jq -r --arg source "${args[--id],,}" "$(hasheous_jq_defs) first(mapped[] | select(.source | ascii_downcase == \$source) | .id) // empty" <<<"$json")
@@ -1121,7 +1121,7 @@ hasheous_lookup() {
 }
 
 hasheous_lookup_zip() {
-  local zip=$1 entry crc name status=0 first=1
+  local zip=$1 entry crc name body status=0 first=1
   local entries=()
 
   mapfile -t entries < <(hasheous_zip_entries "$zip")
@@ -1129,7 +1129,8 @@ hasheous_lookup_zip() {
     hasheous_fail 2 "no files found in zip: $zip"
   fi
   if ((${#entries[@]} == 1)); then
-    hasheous_lookup "$(hasheous_zip_entry_hashes "$zip" "${entries[0]#*$'\t'}" "${entries[0]%%$'\t'*}")" hasheous_headerless_body "$zip" "${entries[0]#*$'\t'}"
+    body=$(hasheous_zip_entry_hashes "$zip" "${entries[0]#*$'\t'}" "${entries[0]%%$'\t'*}")
+    hasheous_lookup "$body" hasheous_headerless_body "$zip" "${entries[0]#*$'\t'}"
     return
   fi
 
@@ -1141,7 +1142,10 @@ hasheous_lookup_zip() {
       echo "==> $name <=="
     fi
     first=""
-    (hasheous_lookup "$(hasheous_zip_entry_hashes "$zip" "$name" "$crc")" hasheous_headerless_body "$zip" "$name") || status=$?
+    hasheous_try hasheous_lookup_zip_entry "$zip" "$name" "$crc"
+    if ((hasheous_try_status != 0)); then
+      status=$hasheous_try_status
+    fi
   done
 
   if ((status != 0)); then
@@ -1203,11 +1207,14 @@ hasheous_lookup_many() {
 }
 
 hasheous_lookup_target_items() {
-  local target=$1 tmp=$2 type entry entries=()
+  local target=$1 tmp=$2 type body entry entries=()
 
-  type=$(hasheous_target_type "$target")
+  # || exit keeps the exit status of a failure: Bash 4.3 exits 1 instead
+  # when set -e stops a subshell at a failed assignment.
+  type=$(hasheous_target_type "$target") || exit
   if [[ $type != zip ]]; then
-    hasheous_lookup_item "$target" "$tmp" "$(hasheous_target_body "$target" "$type")" hasheous_target_headerless "$target" "$type"
+    body=$(hasheous_target_body "$target" "$type") || exit
+    hasheous_lookup_item "$target" "$tmp" "$body" hasheous_target_headerless "$target" "$type"
     return
   fi
 
@@ -1216,8 +1223,8 @@ hasheous_lookup_target_items() {
     hasheous_fail 2 "no files found in zip: $target"
   fi
   for entry in "${entries[@]}"; do
-    hasheous_lookup_item "$target${entries[1]+: ${entry#*$'\t'}}" "$tmp" \
-      "$(hasheous_zip_entry_hashes "$target" "${entry#*$'\t'}" "${entry%%$'\t'*}")" \
+    body=$(hasheous_zip_entry_hashes "$target" "${entry#*$'\t'}" "${entry%%$'\t'*}") || exit
+    hasheous_lookup_item "$target${entries[1]+: ${entry#*$'\t'}}" "$tmp" "$body" \
       hasheous_headerless_body "$target" "${entry#*$'\t'}"
   done
 }
@@ -1237,6 +1244,13 @@ hasheous_lookup_item() {
 hasheous_lookup_error_item() {
   jq -cn --arg target "$1" --argjson status "$2" --arg error "$(hasheous_error_message "$3")" \
     '{target: $target, error: $error, status: $status}'
+}
+
+hasheous_lookup_zip_entry() {
+  local body
+
+  body=$(hasheous_zip_entry_hashes "$1" "$2" "$3") || exit
+  hasheous_lookup "$body" hasheous_headerless_body "$1" "$2"
 }
 
 hasheous_die() {
@@ -1286,11 +1300,17 @@ hasheous_report() {
 }
 
 hasheous_columns() {
-  if command -v column >/dev/null 2>&1; then
-    column -t -s $'\t'
-  else
-    cat
-  fi
+  # Done in jq, as column isn't installed everywhere, such as on Alpine or in
+  # Git Bash. Like column -t, two spaces go between columns, and the last
+  # column isn't padded.
+  jq -Rrs '
+    def pad($width): if $width > length then . + (" " * ($width - length)) else . end;
+    [split("\n")[] | select(length > 0) | split("\t")] as $rows
+    | [range(0; [$rows[] | length] | max // 0) as $i | [$rows[] | .[$i] // "" | length] | max] as $widths
+    | $rows[]
+    | . as $row
+    | [range(0; $row | length) as $i | if $i < ($row | length) - 1 then $row[$i] | pad($widths[$i]) else $row[$i] end]
+    | join("  ")'
 }
 
 hasheous_jq_defs() {
@@ -1458,20 +1478,23 @@ hasheous_thegamesdb_platforms() {
 hasheous_thumb() {
   local target=${1:-} id=${args[--thegamesdb-id]:-}
   local output=${args[--output]:-} dir=${args[--target]:-}
-  local type="" json name link base="" tmp
+  local type="" body json name link base="" tmp
 
   if [[ -n $id ]]; then
     # Without a ROM, there's no game name to go on, so the file is named
     # after the ID and the kind of image, e.g. 136-boxart.jpg.
     name="TheGamesDB game $id"
-    link=$(hasheous_thegamesdb_image_path "$id" "${args[--image]}" "game $id")
+    link=$(hasheous_thegamesdb_image_path "$id" "${args[--image]}" "game $id") || exit
     base=$id-${args[--image]}
   else
-    type=$(hasheous_target_type "$target")
-    json=$(hasheous_find "$(hasheous_query returnFields Attributes,Metadata)" "$(hasheous_target_body "$target" "$type")" hasheous_target_headerless "$target" "$type")
+    # || exit keeps the exit status of a failure, as hasheous_thumb also
+    # runs in a subshell when saving several, where Bash 4.3 exits 1 instead.
+    type=$(hasheous_target_type "$target") || exit
+    body=$(hasheous_target_body "$target" "$type") || exit
+    json=$(hasheous_find "$(hasheous_query returnFields Attributes,Metadata)" "$body" hasheous_target_headerless "$target" "$type") || exit
     name=$(jq -r '.name // "thumbnail"' <<<"$json")
     if [[ ${args[--source]} == thegamesdb ]]; then
-      link=$(hasheous_thegamesdb_image "$json" "${args[--image]}")
+      link=$(hasheous_thegamesdb_image "$json" "${args[--image]}") || exit
     else
       link=$(jq -r 'first(.attributes[]? | select(.attributeType == "ImageId" and .link != null) | .link) // empty' <<<"$json")
     fi
@@ -1602,7 +1625,8 @@ hasheous_lookup_command() {
   if [[ $type == zip ]]; then
     hasheous_lookup_zip "$target"
   else
-    hasheous_lookup "$(hasheous_target_body "$target" "$type")" hasheous_target_headerless "$target" "$type"
+    body=$(hasheous_target_body "$target" "$type")
+    hasheous_lookup "$body" hasheous_target_headerless "$target" "$type"
   fi
 
 }
@@ -1712,8 +1736,123 @@ hasheous_platforms_command() {
 
 hasheous_status_command() {
 
-  hasheous_api GET /Healthcheck >/dev/null
-  echo "Hasheous at $hasheous_url is up"
+  set_or_not() {
+    if [[ -n $1 ]]; then echo "set"; else echo "not set"; fi
+  }
+
+  # Print "found", with the version number from the first line of
+  # VERSION_COMMAND when given, or "missing".
+  # Usage: tool_status TOOL [VERSION_COMMAND...]
+  tool_status() {
+    local tool=$1 version=""
+    shift
+
+    if ! command -v "$tool" >/dev/null 2>&1; then
+      echo "missing"
+      return
+    fi
+    if (($# > 0)) && [[ $("$@" 2>/dev/null | head -n 1) =~ [0-9]+(\.[0-9]+)+ ]]; then
+      version=${BASH_REMATCH[0]}
+    fi
+    echo "found${version:+ ($version)}"
+  }
+
+  # Print tool_status for TOOL, saying "missing, not needed" when it's missing
+  # but OTHER, which does the same job, is installed.
+  # Usage: either_status TOOL OTHER [VERSION_COMMAND...]
+  either_status() {
+    local tool=$1 other=$2 status
+    shift 2
+
+    status=$(tool_status "$tool" "$@")
+    if [[ $status == missing ]] && command -v "$other" >/dev/null 2>&1; then
+      status="missing, not needed"
+    fi
+    echo "$status"
+  }
+
+  # A timeout that isn't a number would break the request, and is reported
+  # with the rest of the config file's problems at the end.
+  if [[ -n $(hasheous_config_validate timeout "$hasheous_timeout") ]]; then
+    hasheous_status=""
+    server="not checked, as the timeout setting is wrong"
+  else
+    hasheous_request GET /Healthcheck
+    case $hasheous_status in
+      2??) server="up" ;;
+      000) server="can't be reached" ;;
+      *) server="answered HTTP $hasheous_status" ;;
+    esac
+  fi
+
+  wget_status=$(either_status wget curl)
+  if [[ $wget_status == found ]] && ! wget --version 2>/dev/null | head -n 1 | grep -q '^GNU Wget'; then
+    wget_status="found, but not GNU Wget, which hasheous needs"
+  fi
+
+  timeout=$hasheous_timeout
+  if [[ $timeout =~ ^[0-9]+$ ]]; then
+    timeout+=s
+  fi
+  cache=$(hasheous_cache_file x)
+
+  echo "hasheous $version, on Bash ${BASH_VERSION%%(*} ($(uname -sm 2>/dev/null || echo "$OSTYPE"))"
+  echo
+  printf '%-16s %s\n' \
+    "Server:" "$hasheous_url, $server" \
+    "Config file:" "${hasheous_config_file:-none found}" \
+    "API key:" "$(set_or_not "$hasheous_api_key")" \
+    "Client API key:" "$(set_or_not "$hasheous_client_api_key")" \
+    "Timeout:" "$timeout" \
+    "HTTP client:" "$hasheous_http_client" \
+    "Cache:" "${cache%/*}"
+  echo
+  echo "Dependencies:"
+  {
+    printf '%s\t%s\t%s\n' \
+      TOOL STATUS "NEEDED FOR" \
+      bash "found (${BASH_VERSION%%(*})" "Everything; 4.3 or newer" \
+      curl "$(either_status curl wget curl --version)" "Talking to Hasheous; curl or wget" \
+      wget "$wget_status" "Talking to Hasheous; curl or wget" \
+      jq "$(tool_status jq jq --version)" "Everything" \
+      md5sum "$(either_status md5sum md5)" "Looking up ROM files; md5sum or md5" \
+      md5 "$(either_status md5 md5sum)" "Looking up ROM files; md5sum or md5" \
+      sha1sum "$(either_status sha1sum shasum)" "Looking up ROM files; sha1sum or shasum" \
+      shasum "$(either_status shasum sha1sum)" "Looking up ROM files; sha1sum or shasum" \
+      crc32 "$(either_status crc32 gzip)" "Optional: a file's CRC32; crc32 or gzip" \
+      gzip "$(either_status gzip crc32)" "Optional: a file's CRC32; crc32 or gzip" \
+      unzip "$(tool_status unzip)" "Optional: looking inside .zip files"
+  } | hasheous_columns | sed 's/^/  /'
+
+  # What's missing, and what it means.
+  notes=()
+  if ! command -v md5sum >/dev/null 2>&1 && ! command -v md5 >/dev/null 2>&1; then
+    notes+=("Without md5sum or md5, only hashes can be looked up, not ROM files.")
+  fi
+  if ! command -v sha1sum >/dev/null 2>&1 && ! command -v shasum >/dev/null 2>&1; then
+    notes+=("Without sha1sum or shasum, only hashes can be looked up, not ROM files.")
+  fi
+  if ! command -v crc32 >/dev/null 2>&1 && ! command -v gzip >/dev/null 2>&1; then
+    notes+=("Without crc32 or gzip, files are looked up without their CRC32.")
+  fi
+  if ! command -v unzip >/dev/null 2>&1; then
+    notes+=("Without unzip, a .zip is looked up as it is, rather than the files inside it.")
+  fi
+  echo
+  if ((${#notes[@]} == 0)); then
+    echo "Everything hasheous can use is installed."
+  else
+    printf '%s\n' "${notes[@]}"
+  fi
+
+  # Settings that are wrong, and a server that doesn't answer, are errors.
+  if [[ $hasheous_http_client == wget ]]; then
+    hasheous_require_gnu_wget
+  fi
+  hasheous_config_check
+  if [[ -n $hasheous_status ]]; then
+    hasheous_check_status
+  fi
 
 }
 
@@ -3997,7 +4136,7 @@ before_hook() {
     completions) ;;
     # `config set` may create the config file, or fix a bad value in it.
     # `config show` shows the settings before saying what is wrong with them.
-    "config set" | "config show") hasheous_settings_resolve lenient ;;
+    "config set" | "config show" | status) hasheous_settings_resolve lenient ;;
     *) hasheous_settings_resolve ;;
   esac
 
@@ -4006,6 +4145,22 @@ before_hook() {
 initialize() {
   declare -g version="0.2.0"
   set -e
+
+  # Bashly checks for Bash 4.2, but on 4.2 its checks of flags, such as
+  # --take being a number, are skipped without a word, so ask for 4.3.
+  if ((BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 3)); then
+    printf 'hasheous: Bash 4.3 or newer is needed; this is Bash %s\n' "${BASH_VERSION%%(*}" >&2
+    exit 1
+  fi
+
+  # Git Bash on Windows often runs Windows' own jq.exe, which ends lines with
+  # CRLF, leaving a stray carriage return in names and tables, unless told
+  # not to with --binary.
+  if [[ $OSTYPE == msys || $OSTYPE == cygwin ]] && jq --help 2>&1 | grep -q -- --binary; then
+    jq() {
+      command jq --binary "$@"
+    }
+  fi
 
 }
 

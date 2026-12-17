@@ -1,0 +1,4 @@
+Server:          https://hasheous.org, not checked, as the timeout setting is wrong
+Timeout:         soon
+hasheous: timeout in tmp/bad-config.yaml: must be a whole number greater than 0
+exit 3

@@ -48,10 +48,10 @@ hasheous_find() {
 hasheous_lookup() {
   local json query id description
 
-  # Return on failure explicitly: hasheous_lookup_zip runs this where set -e
-  # doesn't apply.
+  # Exit on failure explicitly, with its exit status: Bash 4.3 exits 1
+  # instead when set -e stops a subshell, as hasheous_lookup_zip runs this in.
   query=$(hasheous_lookup_query)
-  json=$(hasheous_find "$query" "$@") || return
+  json=$(hasheous_find "$query" "$@") || exit
 
   if [[ -n ${args[--id]:-} ]]; then
     id=$(jq -r --arg source "${args[--id],,}" "$(hasheous_jq_defs) first(mapped[] | select(.source | ascii_downcase == \$source) | .id) // empty" <<<"$json")
@@ -99,7 +99,7 @@ hasheous_lookup() {
 ## doesn't stop the rest; the exit status is that of the last one that failed.
 ## Usage: hasheous_lookup_zip ZIP
 hasheous_lookup_zip() {
-  local zip=$1 entry crc name status=0 first=1
+  local zip=$1 entry crc name body status=0 first=1
   local entries=()
 
   mapfile -t entries < <(hasheous_zip_entries "$zip")
@@ -107,7 +107,8 @@ hasheous_lookup_zip() {
     hasheous_fail 2 "no files found in zip: $zip"
   fi
   if ((${#entries[@]} == 1)); then
-    hasheous_lookup "$(hasheous_zip_entry_hashes "$zip" "${entries[0]#*$'\t'}" "${entries[0]%%$'\t'*}")" hasheous_headerless_body "$zip" "${entries[0]#*$'\t'}"
+    body=$(hasheous_zip_entry_hashes "$zip" "${entries[0]#*$'\t'}" "${entries[0]%%$'\t'*}")
+    hasheous_lookup "$body" hasheous_headerless_body "$zip" "${entries[0]#*$'\t'}"
     return
   fi
 
@@ -119,7 +120,10 @@ hasheous_lookup_zip() {
       echo "==> $name <=="
     fi
     first=""
-    (hasheous_lookup "$(hasheous_zip_entry_hashes "$zip" "$name" "$crc")" hasheous_headerless_body "$zip" "$name") || status=$?
+    hasheous_try hasheous_lookup_zip_entry "$zip" "$name" "$crc"
+    if ((hasheous_try_status != 0)); then
+      status=$hasheous_try_status
+    fi
   done
 
   if ((status != 0)); then
@@ -193,11 +197,14 @@ hasheous_lookup_many() {
 ## for working files.
 ## Usage: hasheous_lookup_target_items TARGET TMP
 hasheous_lookup_target_items() {
-  local target=$1 tmp=$2 type entry entries=()
+  local target=$1 tmp=$2 type body entry entries=()
 
-  type=$(hasheous_target_type "$target")
+  # || exit keeps the exit status of a failure: Bash 4.3 exits 1 instead
+  # when set -e stops a subshell at a failed assignment.
+  type=$(hasheous_target_type "$target") || exit
   if [[ $type != zip ]]; then
-    hasheous_lookup_item "$target" "$tmp" "$(hasheous_target_body "$target" "$type")" hasheous_target_headerless "$target" "$type"
+    body=$(hasheous_target_body "$target" "$type") || exit
+    hasheous_lookup_item "$target" "$tmp" "$body" hasheous_target_headerless "$target" "$type"
     return
   fi
 
@@ -206,8 +213,8 @@ hasheous_lookup_target_items() {
     hasheous_fail 2 "no files found in zip: $target"
   fi
   for entry in "${entries[@]}"; do
-    hasheous_lookup_item "$target${entries[1]+: ${entry#*$'\t'}}" "$tmp" \
-      "$(hasheous_zip_entry_hashes "$target" "${entry#*$'\t'}" "${entry%%$'\t'*}")" \
+    body=$(hasheous_zip_entry_hashes "$target" "${entry#*$'\t'}" "${entry%%$'\t'*}") || exit
+    hasheous_lookup_item "$target${entries[1]+: ${entry#*$'\t'}}" "$tmp" "$body" \
       hasheous_headerless_body "$target" "${entry#*$'\t'}"
   done
 }
@@ -233,4 +240,13 @@ hasheous_lookup_item() {
 hasheous_lookup_error_item() {
   jq -cn --arg target "$1" --argjson status "$2" --arg error "$(hasheous_error_message "$3")" \
     '{target: $target, error: $error, status: $status}'
+}
+
+## Look up the file NAME inside ZIP, whose CRC32 is CRC, like hasheous_lookup.
+## Usage: hasheous_lookup_zip_entry ZIP NAME CRC
+hasheous_lookup_zip_entry() {
+  local body
+
+  body=$(hasheous_zip_entry_hashes "$1" "$2" "$3") || exit
+  hasheous_lookup "$body" hasheous_headerless_body "$1" "$2"
 }

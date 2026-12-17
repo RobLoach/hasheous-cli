@@ -234,8 +234,8 @@ commands:
   - hasheous platforms nintendo
 
 - name: status
-  help: Check that the Hasheous server is up
-  group: Browse
+  help: Show whether the server is up, the settings in effect, and which tools hasheous needs are installed
+  group: Setup
 
 - name: api
   help: Call any Hasheous API endpoint and print the JSON response
