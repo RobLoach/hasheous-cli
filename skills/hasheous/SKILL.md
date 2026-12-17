@@ -5,7 +5,7 @@ license: MIT
 compatibility: Requires the hasheous CLI from https://github.com/robloach/hasheous-cli (Bash 4.2+, curl or GNU Wget 1.15+, and jq) and network access to hasheous.org.
 metadata:
   author: Rob Loach
-  version: "0.1.0"
+  version: "0.2.0"
 allowed-tools: Bash(hasheous lookup:*) Bash(hasheous search:*) Bash(hasheous thumb:*) Bash(hasheous platforms:*) Bash(hasheous status:*) Bash(hasheous config show:*)
 ---
 
