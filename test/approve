@@ -131,6 +131,8 @@ describe "lookup"
     PATH=$PWD/tmp/broken:$PATH hasheous lookup tmp/rom.bin >/dev/null || true
     approve "sent" "sent_lookup_file_no_crc32"
 
+# Without unzip, as in Git Bash on Windows, a zip is hashed as a file.
+if command -v unzip >/dev/null 2>&1; then
   it "looks up the file in a zip"
     hasheous lookup fixtures/one.zip >/dev/null || true
     approve "sent" "sent_lookup_zip"
@@ -139,6 +141,7 @@ describe "lookup"
     approve "hasheous lookup fixtures/several.zip" "lookup_zip_several"
     expect_exit_code 5
     approve "sent" "sent_lookup_zip_several"
+fi
 
   it "tries again without a copier header or an iNES header"
     head -c 1024 /dev/zero | tr '\0' R >tmp/rom.sfc
@@ -206,8 +209,14 @@ describe "lookup"
 
 describe "several targets"
   it "looks them all up, as a table, carrying on past failures"
-    approve "hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9 00000000000000000000000000000000 fixtures/several.zip" "lookup_several"
+    approve "hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9 00000000000000000000000000000000" "lookup_several"
     expect_exit_code 5
+
+if command -v unzip >/dev/null 2>&1; then
+  it "gives each file in a zip holding several its own row"
+    approve "hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9 fixtures/several.zip" "lookup_several_zip"
+    expect_exit_code 5
+fi
     approve "hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9 missing.bin 00000000000000000000000000000000" "lookup_several_error"
     expect_exit_code 2
 

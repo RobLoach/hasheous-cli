@@ -33,7 +33,7 @@ TheGamesDb   24326    https://thegamesdb.net/game.php?id=24326
 
 - **macOS** comes with Bash 3.2, so install a newer one, and jq, with [Homebrew](https://brew.sh): `brew install bash jq`. `hasheous` then runs with it through `#!/usr/bin/env bash`.
 - **Alpine** and other BusyBox systems: `apk add bash curl jq`, plus `unzip` for zips. BusyBox's own `wget` isn't enough, so use curl.
-- **Windows**: use [WSL](https://learn.microsoft.com/windows/wsl/), or Git Bash from [Git for Windows](https://gitforwindows.org) with [jq](https://jqlang.org/download/) on your `PATH`.
+- **Windows**: use [WSL](https://learn.microsoft.com/windows/wsl/), or Git Bash from [Git for Windows](https://gitforwindows.org) with [jq](https://jqlang.org/download/) on your `PATH`. Git Bash doesn't come with `unzip`, so without it, a `.zip` is looked up as it is, rather than the files inside it, which rarely matches.
 
 ## Installation
 
