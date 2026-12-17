@@ -11,6 +11,13 @@ source approvals.bash
 rm -rf tmp
 mkdir -p tmp/home
 export HOME=$PWD/tmp/home LC_ALL=C
+# As in hasheous: Windows' own jq.exe ends lines with CRLF without --binary.
+if [[ $OSTYPE == msys || $OSTYPE == cygwin ]] && jq --help 2>&1 | grep -q -- --binary; then
+  jq() {
+    command jq --binary "$@"
+  }
+  export -f jq
+fi
 unset HASHEOUS_URL HASHEOUS_API_KEY HASHEOUS_CONFIG HASHEOUS_TIMEOUT HASHEOUS_HTTP_CLIENT XDG_CONFIG_HOME
 
 # Stands in for hasheous_request: answers API requests from fixtures/ instead
