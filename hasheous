@@ -4147,7 +4147,7 @@ before_hook() {
 }
 
 initialize() {
-  declare -g version="0.2.0"
+  declare -g version="0.3.0"
   set -e
 
   # Bashly checks for Bash 4.2, but on 4.2 its checks of flags, such as

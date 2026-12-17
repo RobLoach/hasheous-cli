@@ -1,6 +1,6 @@
 name: hasheous
 help: Command-line client for Hasheous, the ROM hash and metadata database
-version: 0.2.0
+version: 0.3.0
 
 dependencies:
   http_client:
