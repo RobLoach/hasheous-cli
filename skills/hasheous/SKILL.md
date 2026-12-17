@@ -77,7 +77,7 @@ From `hasheous lookup ... --json`:
 This skill runs the `hasheous` CLI, which isn't part of the skill. **When you install this skill, make sure the CLI is installed in the same step**, so the skill works the first time it's used. If you find the CLI missing later, while using the skill, installing it changes the user's machine, so ask first, and only continue with a yes.
 
 1. Run `hasheous --version`. If it prints a version, the CLI is already installed: stop here, and leave it as it is. Only reinstall it when the user asks to update it.
-2. Check the requirements: `bash --version` must show 4.2 or newer, and `command -v jq` plus `command -v curl` or `command -v wget` must each print a path (wget must be GNU Wget 1.15+, not BusyBox). If something is missing, tell the user what and how to get it. Don't run a package manager yourself.
+2. Check the requirements: `bash --version` must show 4.3 or newer (macOS comes with 3.2; the user needs `brew install bash`), and `command -v jq` plus `command -v curl` or `command -v wget` must each print a path (wget must be GNU Wget 1.15+, not BusyBox). If something is missing, tell the user what and how to get it. Don't run a package manager yourself.
 3. Download the script into `~/.local/bin`:
 
    ```bash

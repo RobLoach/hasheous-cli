@@ -27,6 +27,14 @@ TheGamesDb   24326    https://thegamesdb.net/game.php?id=24326
 - `crc32` or `gzip` (optional), to also send a file's CRC32
 - `unzip` (optional), to look up the files inside a `.zip`
 
+### Platforms
+
+`hasheous` is tested on Ubuntu, Alpine (with BusyBox's tools), macOS, and Windows (Git Bash) on every change.
+
+- **macOS** comes with Bash 3.2, so install a newer one, and jq, with [Homebrew](https://brew.sh): `brew install bash jq`. `hasheous` then runs with it through `#!/usr/bin/env bash`.
+- **Alpine** and other BusyBox systems: `apk add bash curl jq`, plus `unzip` for zips. BusyBox's own `wget` isn't enough, so use curl.
+- **Windows**: use [WSL](https://learn.microsoft.com/windows/wsl/), or Git Bash from [Git for Windows](https://gitforwindows.org) with [jq](https://jqlang.org/download/) on your `PATH`.
+
 ## Installation
 
 Download [`hasheous`](https://github.com/robloach/hasheous-cli/blob/HEAD/hasheous) into a folder on your `PATH`, such as `~/.local/bin`:
