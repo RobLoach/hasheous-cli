@@ -2,7 +2,7 @@
 name: hasheous
 description: Identifies retro game ROMs by their file or hash (CRC32, MD5, SHA-1, SHA-256), finds their game, platform, publisher, description, and IGDB, TheGamesDB, RetroAchievements, and other metadata IDs, and downloads their box art, screenshots, logos, and other thumbnails, using the hasheous command-line tool and the Hasheous database. Use when the user wants to identify, verify, or match a ROM, look up a ROM hash, get game info from a ROM, download cover art, box art, or a thumbnail for a game, or mentions Hasheous.
 license: MIT
-compatibility: Requires the hasheous CLI from https://github.com/robloach/hasheous-cli (Bash 4.2+, curl or GNU Wget 1.15+, and jq) and network access to hasheous.org.
+compatibility: Requires the hasheous CLI from https://github.com/robloach/hasheous-cli (Bash 4.3+, curl or GNU Wget 1.15+, and jq; on macOS, Bash from Homebrew) and network access to hasheous.org.
 metadata:
   author: Rob Loach
   version: "0.2.0"

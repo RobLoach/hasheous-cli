@@ -20,7 +20,7 @@ TheGamesDb   24326    https://thegamesdb.net/game.php?id=24326
 
 ## Requirements
 
-- Bash 4.2+
+- Bash 4.3+
 - `curl` or GNU `wget` 1.15+ (BusyBox wget is not supported)
 - [`jq`](https://jqlang.org)
 - `md5sum` and `sha1sum`, or `md5` and `shasum` on macOS, to look up files

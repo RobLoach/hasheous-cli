@@ -1,0 +1,6 @@
+# Keep Unix line endings everywhere, including Git for Windows checkouts, as
+# Bash fails on scripts with Windows (CRLF) line endings.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.zip binary

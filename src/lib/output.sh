@@ -57,13 +57,19 @@ hasheous_report() {
   fi
 }
 
-## Align tab-separated columns when `column` is available.
+## Align tab-separated columns, like column -t.
 hasheous_columns() {
-  if command -v column >/dev/null 2>&1; then
-    column -t -s $'\t'
-  else
-    cat
-  fi
+  # Done in jq, as column isn't installed everywhere, such as on Alpine or in
+  # Git Bash. Like column -t, two spaces go between columns, and the last
+  # column isn't padded.
+  jq -Rrs '
+    def pad($width): if $width > length then . + (" " * ($width - length)) else . end;
+    [split("\n")[] | select(length > 0) | split("\t")] as $rows
+    | [range(0; [$rows[] | length] | max // 0) as $i | [$rows[] | .[$i] // "" | length] | max] as $widths
+    | $rows[]
+    | . as $row
+    | [range(0; $row | length) as $i | if $i < ($row | length) - 1 then $row[$i] | pad($widths[$i]) else $row[$i] end]
+    | join("  ")'
 }
 
 ## jq definitions shared by every table and footer.

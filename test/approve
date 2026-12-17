@@ -156,7 +156,7 @@ describe "lookup"
     approve "sent" "sent_lookup_cached"
     keep_cache=1 hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9 00000000000000000000000000000000 --refresh >/dev/null || true
     approve "sent" "sent_lookup_refresh"
-    touch -d '2 days ago' "$HOME"/.cache/hasheous/hasheous.org/lookups/*.miss
+    touch -t 200001010000 "$HOME"/.cache/hasheous/hasheous.org/lookups/*.miss
     keep_cache=1 hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9 00000000000000000000000000000000 >/dev/null || true
     approve "sent" "sent_lookup_stale_miss"
 
@@ -321,8 +321,7 @@ describe "thumb"
   it "explains a game without a thumbnail"
     approve "hasheous thumb 6e89d59c -o tmp/none.png" "thumb_none"
     expect_exit_code 5
-    approve "ls tmp/none.png" "thumb_none_no_file"
-    expect_exit_code 2
+    approve "test -e tmp/none.png && echo saved || echo 'not saved'" "thumb_none_no_file"
 
 describe "commands"
   it "lists platforms"
@@ -341,7 +340,7 @@ describe "commands"
     approve "ls ~/.cache/hasheous/hasheous.org" "platforms_cache_file"
     hasheous platforms nintendo --refresh >/dev/null
     approve "sent" "sent_platforms_refresh"
-    touch -d '2 days ago' ~/.cache/hasheous/hasheous.org/platforms.json
+    touch -t 200001010000 ~/.cache/hasheous/hasheous.org/platforms.json
     hasheous platforms nintendo >/dev/null
     approve "sent" "sent_platforms_stale"
 

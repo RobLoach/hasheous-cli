@@ -6,20 +6,23 @@
 hasheous_thumb() {
   local target=${1:-} id=${args[--thegamesdb-id]:-}
   local output=${args[--output]:-} dir=${args[--target]:-}
-  local type="" json name link base="" tmp
+  local type="" body json name link base="" tmp
 
   if [[ -n $id ]]; then
     # Without a ROM, there's no game name to go on, so the file is named
     # after the ID and the kind of image, e.g. 136-boxart.jpg.
     name="TheGamesDB game $id"
-    link=$(hasheous_thegamesdb_image_path "$id" "${args[--image]}" "game $id")
+    link=$(hasheous_thegamesdb_image_path "$id" "${args[--image]}" "game $id") || exit
     base=$id-${args[--image]}
   else
-    type=$(hasheous_target_type "$target")
-    json=$(hasheous_find "$(hasheous_query returnFields Attributes,Metadata)" "$(hasheous_target_body "$target" "$type")" hasheous_target_headerless "$target" "$type")
+    # || exit keeps the exit status of a failure, as hasheous_thumb also
+    # runs in a subshell when saving several, where Bash 4.3 exits 1 instead.
+    type=$(hasheous_target_type "$target") || exit
+    body=$(hasheous_target_body "$target" "$type") || exit
+    json=$(hasheous_find "$(hasheous_query returnFields Attributes,Metadata)" "$body" hasheous_target_headerless "$target" "$type") || exit
     name=$(jq -r '.name // "thumbnail"' <<<"$json")
     if [[ ${args[--source]} == thegamesdb ]]; then
-      link=$(hasheous_thegamesdb_image "$json" "${args[--image]}")
+      link=$(hasheous_thegamesdb_image "$json" "${args[--image]}") || exit
     else
       link=$(jq -r 'first(.attributes[]? | select(.attributeType == "ImageId" and .link != null) | .link) // empty' <<<"$json")
     fi
