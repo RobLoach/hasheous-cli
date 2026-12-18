@@ -3,7 +3,7 @@
 [hasheous-cli](https://github.com/robloach/hasheous-cli) is a command-line client for [Hasheous](https://hasheous.org), the database of ROM hashes and game metadata. Identify ROMs by their file or hash, directly from your terminal.
 
 ```console
-$ hasheous lookup "Jumpman Junior (1983)(Epyx).bin"
+$ hasheous lookup JumpmanJunior.bin
 Name:         Jumpman Junior
 Platform:     Commodore 64
 Publisher:    Epyx
@@ -20,13 +20,11 @@ TheGamesDb   24326    https://thegamesdb.net/game.php?id=24326
 
 ## Requirements
 
-Needed for everything:
-
-- [Bash](https://www.gnu.org/software/bash/) 4.3 or newer
-- [curl](https://curl.se), or [GNU Wget](https://www.gnu.org/software/wget/) 1.15 or newer (BusyBox's `wget` won't do)
+- [Bash](https://www.gnu.org/software/bash/) 4.3+
+- [curl](https://curl.se), or [wget](https://www.gnu.org/software/wget/) 1.15+
 - [jq](https://jqlang.org)
 
-Needed to look up ROM files, rather than hashes:
+Needed to look up ROM files:
 
 - `md5sum`, or `md5` on macOS
 - `sha1sum`, or `shasum` on macOS
@@ -34,17 +32,7 @@ Needed to look up ROM files, rather than hashes:
 Optional:
 
 - `crc32` or `gzip`, to send a file's CRC32 as well
-- `unzip`, to look up the files inside a `.zip`, rather than the `.zip` itself
-
-Run `hasheous status` to see which of these are installed.
-
-### Platforms
-
-`hasheous` is tested on Ubuntu, Alpine (with BusyBox's tools), macOS, and Windows (Git Bash) on every change.
-
-- **macOS** comes with Bash 3.2, so install a newer one, and jq, with [Homebrew](https://brew.sh): `brew install bash jq`. `hasheous` then runs with it through `#!/usr/bin/env bash`.
-- **Alpine** and other BusyBox systems: `apk add bash curl jq`, plus `unzip` for zips. BusyBox's own `wget` isn't enough, so use curl.
-- **Windows**: use [WSL](https://learn.microsoft.com/windows/wsl/), or Git Bash from [Git for Windows](https://gitforwindows.org) with [jq](https://jqlang.org/download/) on your `PATH`. Git Bash doesn't come with `unzip`, so without it, a `.zip` is looked up as it is, rather than the files inside it, which rarely matches.
+- `unzip`, to look up the files inside a `.zip`
 
 ## Installation
 
@@ -58,9 +46,33 @@ chmod +x ~/.local/bin/hasheous
 Or by cloning the repository:
 
 ```bash
-git clone https://github.com/robloach/hasheous-cli.git
-install -m 755 hasheous-cli/hasheous ~/.local/bin/hasheous
+$ git clone https://github.com/robloach/hasheous-cli.git
+$ install -m 755 hasheous-cli/hasheous ~/.local/bin/hasheous
 ```
+
+Run `hasheous status` to ensure dependencies are met:
+
+```bash
+$ hasheous status
+Dependencies:
+bash found (5.2.15)
+curl found (7.88.1)
+wget found
+```
+
+### Platforms
+
+`hasheous` is tested on Ubuntu, Alpine (with BusyBox's tools), macOS, and Windows (Git Bash).
+
+- **macOS** comes with Bash 3.2, so install a newer one, and jq, with [Homebrew](https://brew.sh):
+   ```
+   brew install bash jq
+   ```
+- **Alpine** and other BusyBox systems:
+   ```
+   apk add bash curl jq unzip
+   ```
+- **Windows**: Use [WSL](https://learn.microsoft.com/windows/wsl/), or Git Bash from [Git for Windows](https://gitforwindows.org) with [jq](https://jqlang.org/download/) on your `PATH`. Git Bash doesn't come with `unzip`, so without it, a `.zip` is looked up as it is, rather than the files inside it, which rarely matches.
 
 ## Configuration
 
@@ -137,25 +149,40 @@ hasheous platforms nintendo                                # platforms whose nam
 hasheous status                                            # server, settings, and installed tools
 ```
 
+### Lookup
+
 `lookup` takes a file, which it hashes with MD5 and SHA-1 (and CRC32, when `crc32` or `gzip` is installed), or a hash, whose type it tells by its length. With `unzip` installed, a `.zip` has each file inside it looked up instead. When a file doesn't match, and it has a 16-byte iNES header or a 512-byte copier header (common on SNES `.smc` dumps), it's looked up again without the header.
+
+### Thumb
 
 `thumb` saves the image Hasheous has for a ROM, usually its box art. It's named after the ROM file, or the game's name for a hash, with the image's extension, in the current folder, or the folder given with `--target` (created if needed). It won't replace a file unless you add `--force`, and `--output -` writes it to stdout. `--thegamesdb-id ID` gets an image for a TheGamesDB game ID, such as one `search` lists, without a ROM, and saves it as `ID-KIND`, e.g. `136-boxart.jpg`. `--source thegamesdb` gets an image from TheGamesDB instead, picked with `--image`: `boxart` (the front, by default), `fanart`, `screenshot`, `clearlogo`, `banner`, or `titlescreen`. Its name adds the kind, e.g. `game-screenshot.jpg`, so it doesn't clash with Hasheous's own `game.jpg`, or other kinds.
 
+### Search
 `search TITLE` finds games by title in TheGamesDB, through Hasheous, and lists their TheGamesDB IDs. `--platform NAME` keeps games on the platforms whose name contains `NAME`. Hasheous only allows searches from registered apps, so it needs a Hasheous client API key, sent as `X-Client-API-Key`. It's the key Hasheous gives apps such as Gaseous and RomM, not a key from TheGamesDB or IGDB, which Hasheous wouldn't accept: create one on hasheous.org, under an app's Client API Keys, then save it with `hasheous config set client_api_key`.
 
-Give `lookup` or `thumb` several files or hashes to work through them all. `lookup` prints a table with a row for each, or each file inside a zip holding several, and `--id` or `--json` work as well. Ones that fail are reported, and the rest carry on; it exits 5 if any didn't match, or with the code of any other error. `thumb` saves each image under its default name, in the `--target` folder, skipping images saved before, so running it again fills in what's missing.
+### Platforms
 
 `platforms NAME` lists the platforms whose name contains `NAME`, ignoring case. Hasheous can't search platforms itself, so this fetches all of them, which takes a few seconds, and keeps them in `~/.cache/hasheous` (or `$XDG_CACHE_HOME/hasheous`) for a day. `--refresh` fetches them again. `--sources` takes any of `TOSEC`, `MAMEArcade`, `MAMEMess`, `NoIntros`, `Redump`, `WHDLoad`, `RetroAchievements`, and `FBNeo`.
 
-### Other endpoints
+### Multiple Arguments
+
+Give `lookup` or `thumb` several files or hashes to work through them all.
+
+```bash
+$ hasheous lookup ~/Games/snes/*.zip
+$ hasheous lookup ~/Games/**/*.zip
+$ hasheous thumb ~/Games/snes/*.zip -t ~/Games/snes/thumbnails
+```
+
+### API
 
 The [Hasheous API](https://hasheous.org/swagger/index.html) has more endpoints. `hasheous api` allows querying them and responding with JSON:
 
 ```bash
-hasheous api GET /Lookup/ByHash/sha1/274ed5c2ea2ddc855f67d4c4e61c9d9b7eb68403
-hasheous api GET "/Lookup/Platforms?PageSize=5"
-hasheous api POST "/Lookup/ByHash?returnFields=Platform" --data '{"crc": "6e89d59c"}'
-echo '{"crc": "6e89d59c"}' | hasheous api POST /Lookup/ByHash --data -
+$ hasheous api GET /Lookup/ByHash/sha1/274ed5c2ea2ddc855f67d4c4e61c9d9b7eb68403
+$ hasheous api GET "/Lookup/Platforms?PageSize=5"
+$ hasheous api POST "/Lookup/ByHash?returnFields=Platform" --data '{"crc": "6e89d59c"}'
+$ echo '{"crc": "6e89d59c"}' | hasheous api POST /Lookup/ByHash --data -
 ```
 
 ### JSON
