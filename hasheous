@@ -30,6 +30,7 @@ hasheous_usage() {
   printf "  %s   Show whether the server is up, the settings in effect, and which tools hasheous needs are installed\n" "status     "
   printf "  %s   Inspect the CLI configuration\n" "config     "
   printf "  %s   Show or clear what hasheous keeps in its cache folder\n" "cache      "
+  printf "  %s   Update hasheous to the latest version from GitHub\n" "update     "
   printf "  %s   Print a shell completion script\n" "completions"
   echo
   printf "%s\n" "Advanced Commands:"
@@ -559,6 +560,28 @@ hasheous_cache_clear_usage() {
     printf "%s\n" "Examples:"
     printf "  hasheous cache clear\n"
     printf "  hasheous cache clear --lookups\n"
+    echo
+
+  fi
+}
+
+hasheous_update_usage() {
+  printf "hasheous update - Update hasheous to the latest version from GitHub\n\n"
+
+  printf "%s\n" "Usage:"
+  printf "  hasheous update\n"
+  printf "  hasheous update --help | -h\n"
+  echo
+
+  if [[ -n "$long_usage" ]]; then
+
+    printf "%s\n" "Options:"
+
+    printf "  %s\n" "--help, -h"
+    printf "    Show this help\n"
+    echo
+
+    printf "Downloads hasheous from https://github.com/robloach/hasheous-cli and puts it\nin place of the one running, following a symlink to the file it points to.\n"
     echo
 
   fi
@@ -2122,6 +2145,55 @@ hasheous_cache_clear_command() {
 
 }
 
+hasheous_update_command() {
+
+  local hasheous_url=https://raw.githubusercontent.com/robloach/hasheous-cli/HEAD
+  local hasheous_api_key="" hasheous_client_api_key="" hasheous_redirects=5
+  local self=$0 link dir tmp new
+
+  # Replace the file a symlink points to, not the symlink.
+  while [[ -L $self ]]; do
+    link=$(readlink "$self")
+    if [[ $link == /* ]]; then
+      self=$link
+    else
+      self=$(dirname "$self")/$link
+    fi
+  done
+
+  # The download goes next to hasheous, so moving it into place is one step.
+  dir=$(dirname "$self")
+  if [[ ! -w $dir ]]; then
+    hasheous_die "can't write to $dir, so $self can't be updated. Run hasheous update as a user who can."
+  fi
+  tmp=$(mktemp -d "$dir/.hasheous.XXXXXX")
+  # shellcheck disable=SC2064 # expand $tmp now; it is local to this function
+  trap "rm -rf '$tmp'" EXIT
+
+  hasheous_fetch GET "$hasheous_url/hasheous" "$tmp"
+  hasheous_body=""
+  if [[ $hasheous_status != 2?? && -f $tmp/body ]]; then
+    hasheous_body=$(<"$tmp/body")
+  fi
+  hasheous_check_status
+
+  new=$(sed -n 's/^ *declare -g version="\(.*\)"$/\1/p' "$tmp/body")
+  if [[ $(head -n 1 "$tmp/body") != '#!/usr/bin/env bash' || -z $new ]] || ! bash -n "$tmp/body" 2>/dev/null; then
+    hasheous_die "the download from $hasheous_url/hasheous isn't a hasheous script, so $self was left as it was"
+  fi
+
+  if cmp -s "$tmp/body" "$self"; then
+    echo "hasheous $new is up to date"
+  else
+    chmod 755 "$tmp/body"
+    mv -f "$tmp/body" "$self"
+    echo "Updated $self to hasheous $new"
+  fi
+  rm -rf "$tmp"
+  trap - EXIT
+
+}
+
 hasheous_completions_command() {
 
   send_completions "${args[shell]}"
@@ -2315,6 +2387,13 @@ parse_requirements() {
       action="cache"
       shift
       hasheous_cache_parse_requirements "$@"
+      shift $#
+      ;;
+
+    update)
+      action="update"
+      shift
+      hasheous_update_parse_requirements "$@"
       shift $#
       ;;
 
@@ -3541,6 +3620,60 @@ hasheous_cache_clear_parse_requirements() {
 
 }
 
+hasheous_update_parse_requirements() {
+  local key
+
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        hasheous_update_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  action="update"
+
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\nRun 'hasheous COMMAND --help' for its options. Global options (--url, --api-key, --config) go before the command.\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+}
+
 hasheous_completions_parse_requirements() {
   local key
 
@@ -3858,6 +3991,11 @@ hasheous_completion() {
         hasheous_cache_completion "$completion_current" "$@"
         return
         ;;
+      update)
+        shift
+        hasheous_update_completion "$completion_current" "$@"
+        return
+        ;;
       completions)
         shift
         hasheous_completions_completion "$completion_current" "$@"
@@ -3917,7 +4055,7 @@ hasheous_completion() {
         ;;
     esac
   done
-  completion_candidates "$completion_current" lookup search thumb platforms status api config cache completions
+  completion_candidates "$completion_current" lookup search thumb platforms status api config cache update completions
 
   if [[ $completion_current == -* ]]; then
     completion_flag_candidates --help "$completion_current" --help -h
@@ -4561,6 +4699,28 @@ hasheous_cache_clear_completion() {
 
 }
 
+hasheous_update_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+  fi
+
+}
+
 hasheous_completions_completion() {
   local completion_current="$1"
   local completion_arg_index=0
@@ -4608,7 +4768,8 @@ before_hook() {
     # `config set` may create the config file, or fix a bad value in it.
     # `config show` shows the settings before saying what is wrong with them.
     # `cache` doesn't talk to Hasheous, so only needs the URL to find its folder.
-    "config set" | "config show" | status | "cache show" | "cache clear") hasheous_settings_resolve lenient ;;
+    # `update` doesn't either, and can bring a fix for a setting it rejects.
+    "config set" | "config show" | status | "cache show" | "cache clear" | update) hasheous_settings_resolve lenient ;;
     *) hasheous_settings_resolve ;;
   esac
 
@@ -4661,6 +4822,7 @@ run() {
     "cache") hasheous_cache_command ;;
     "cache show") hasheous_cache_show_command ;;
     "cache clear") hasheous_cache_clear_command ;;
+    "update") hasheous_update_command ;;
     "completions") hasheous_completions_command ;;
   esac
 }

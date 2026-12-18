@@ -336,6 +336,13 @@ commands:
     - hasheous cache clear
     - hasheous cache clear --lookups
 
+- name: update
+  help: Update hasheous to the latest version from GitHub
+  group: Setup
+  footer: |-
+    Downloads hasheous from https://github.com/robloach/hasheous-cli and puts it
+    in place of the one running, following a symlink to the file it points to.
+
 - name: completions
   help: Print a shell completion script
   group: Setup

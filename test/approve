@@ -264,6 +264,31 @@ describe "cache"
     approve "keep_cache=1 hasheous cache clear" "cache_clear_nothing"
     approve "ls -A ~/.cache/hasheous" "cache_cleared"
 
+describe "update"
+  # Runs hasheous update as tmp/bin/hasheous, a copy of hasheous, downloading
+  # fixtures/https---raw-githubusercontent-com-robloach-hasheous-cli-HEAD-hasheous.sh.
+  update() {
+    bash -c 'source ../hasheous; hasheous_fetch() { fake_fetch "$@"; }; start update' "$@" 2>&1
+  }
+  mkdir -p tmp/bin
+  cp ../hasheous tmp/bin/hasheous
+
+  it "replaces hasheous with the latest, and says when it is up to date"
+    approve "update tmp/bin/hasheous" "update"
+    approve "cmp tmp/bin/hasheous fixtures/https---raw-githubusercontent-com-robloach-hasheous-cli-HEAD-hasheous.sh && ls tmp/bin" "update_replaced"
+    approve "update tmp/bin/hasheous" "update_up_to_date"
+
+  it "updates the file a symlink points to"
+    cp ../hasheous tmp/bin/hasheous
+    ln -sf hasheous tmp/bin/link
+    approve "update tmp/bin/link && ls -l tmp/bin | grep -o 'link.*'" "update_symlink"
+
+  it "leaves hasheous alone when the download isn't a hasheous script"
+    cp ../hasheous tmp/bin/hasheous
+    approve "bash -c 'source ../hasheous; hasheous_fetch() { hasheous_status=200; echo \"<html>\" >\"\$3/body\"; }; start update' tmp/bin/hasheous 2>&1" "update_not_a_script"
+    expect_exit_code 1
+    approve "cmp ../hasheous tmp/bin/hasheous && ls -A tmp/bin" "update_left_alone"
+
 describe "search"
   it "needs a client API key"
     approve "hasheous search 'super mario world'" "search_no_key"
