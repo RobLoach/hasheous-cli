@@ -72,7 +72,7 @@ printf '%-16s %s\n' \
   "Client API key:" "$(set_or_not "$hasheous_client_api_key")" \
   "Timeout:" "$timeout" \
   "HTTP client:" "$hasheous_http_client" \
-  "Cache:" "${cache%/*}"
+  "Cache:" "${cache%/*} ($(hasheous_cache_size "${cache%/*}"))"
 echo
 echo "Dependencies:"
 {

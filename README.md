@@ -198,6 +198,12 @@ hasheous lookup game.bin --fields Metadata --json | jq -r '.metadata[] | select(
 
 `lookup` and `thumb` keep what Hasheous says about each ROM in `~/.cache/hasheous` (or `$XDG_CACHE_HOME/hasheous`): a match for a week, and no match for a day, as Hasheous adds ROMs over time. Looking through a collection again, or getting thumbnails after a lookup, doesn't ask Hasheous again. Add `--refresh` to ask anyway. `platforms NAME` keeps the platform list for a day.
 
+```bash
+hasheous cache show                # the folder, how many lookups it holds, and its size
+hasheous cache clear               # clear it all, for the server in use
+hasheous cache clear --lookups     # or only the lookups, or --platforms
+```
+
 ### Rate limits
 
 Hasheous limits how many requests can be made in a minute. When it says to slow down, `hasheous` waits as long as Hasheous asks, up to a minute, and tries again, up to 3 times, saying so on stderr. If that isn't enough, it exits 7.

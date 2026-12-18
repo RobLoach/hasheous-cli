@@ -249,6 +249,21 @@ fi
     approve "hasheous thumb 5d7550788a4d1b47ad81fbbbf5c615a9 6e89d59c -o tmp/x.png" "thumb_several_output"
     expect_exit_code 2
 
+describe "cache"
+  it "shows an empty cache"
+    rm -rf "$HOME/.cache/hasheous"
+    approve "hasheous cache show | grep -v Size:" "cache_show_empty"
+
+  it "shows and clears cached lookups and platforms"
+    hasheous lookup 5d7550788a4d1b47ad81fbbbf5c615a9 00000000000000000000000000000000 >/dev/null || true
+    keep_cache=1 hasheous platforms nintendo >/dev/null
+    approve "keep_cache=1 hasheous cache show | grep -v Size:" "cache_show"
+    approve "keep_cache=1 hasheous cache clear --platforms" "cache_clear_platforms"
+    approve "keep_cache=1 hasheous cache show | grep -v Size:" "cache_show_lookups"
+    approve "keep_cache=1 hasheous cache clear" "cache_clear"
+    approve "keep_cache=1 hasheous cache clear" "cache_clear_nothing"
+    approve "ls -A ~/.cache/hasheous" "cache_cleared"
+
 describe "search"
   it "needs a client API key"
     approve "hasheous search 'super mario world'" "search_no_key"
@@ -378,7 +393,8 @@ describe "commands"
 
   it "shows the server, the settings, and the tools it needs"
     # The first line and the tools' versions depend on the computer.
-    approve "hasheous status | sed '1d;/^Dependencies:/,\$d'" "status"
+    # So does the cache's size, which depends on the file system.
+    approve "hasheous status | sed '1d;/^Dependencies:/,\$d' | sed 's/ ([0-9.]* [KM]B)\$//'" "status"
     approve "hasheous status | awk '\$1 == \"TOOL\" || \$1 == \"jq\" { print \$1, \$2 }'" "status_tools"
 
   it "only says whether the API keys are set"
