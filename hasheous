@@ -29,6 +29,7 @@ hasheous_usage() {
   printf "%s\n" "Setup Commands:"
   printf "  %s   Show whether the server is up, the settings in effect, and which tools hasheous needs are installed\n" "status     "
   printf "  %s   Inspect the CLI configuration\n" "config     "
+  printf "  %s   Show or clear what hasheous keeps in its cache folder\n" "cache      "
   printf "  %s   Print a shell completion script\n" "completions"
   echo
   printf "%s\n" "Advanced Commands:"
@@ -485,6 +486,84 @@ hasheous_config_set_usage() {
   fi
 }
 
+hasheous_cache_usage() {
+  printf "hasheous cache - Show or clear what hasheous keeps in its cache folder\n\n"
+
+  printf "%s\n" "Usage:"
+  printf "  hasheous cache COMMAND\n"
+  printf "  hasheous cache [COMMAND] --help | -h\n"
+  echo
+
+  printf "%s\n" "Commands:"
+  printf "  %s   Show the cache folder, how many lookups it holds, and its size\n" "show "
+  printf "  %s   Clear the cache for the server in use. Without options, clears it all.\n" "clear"
+  echo
+
+  if [[ -n "$long_usage" ]]; then
+
+    printf "%s\n" "Options:"
+
+    printf "  %s\n" "--help, -h"
+    printf "    Show this help\n"
+    echo
+
+    printf "Lookups are kept for a week, or a day when nothing matched, and the platform\nlist for a day, so asking again is quick. The cache is a folder for each\nserver, in ~/.cache/hasheous, or hasheous in XDG_CACHE_HOME. --refresh on\nlookup, thumb, and platforms skips it for one run.\n"
+    echo
+
+  fi
+}
+
+hasheous_cache_show_usage() {
+  printf "hasheous cache show - Show the cache folder, how many lookups it holds, and its size\n\n"
+
+  printf "%s\n" "Usage:"
+  printf "  hasheous cache show\n"
+  printf "  hasheous cache show --help | -h\n"
+  echo
+
+  if [[ -n "$long_usage" ]]; then
+
+    printf "%s\n" "Options:"
+
+    printf "  %s\n" "--help, -h"
+    printf "    Show this help\n"
+    echo
+
+  fi
+}
+
+hasheous_cache_clear_usage() {
+  printf "hasheous cache clear - Clear the cache for the server in use. Without options, clears it all.\n\n"
+
+  printf "%s\n" "Usage:"
+  printf "  hasheous cache clear [OPTIONS]\n"
+  printf "  hasheous cache clear --help | -h\n"
+  echo
+
+  if [[ -n "$long_usage" ]]; then
+
+    printf "%s\n" "Options:"
+
+    printf "  %s\n" "--lookups"
+    printf "    Clear only the cached lookups\n"
+    echo
+
+    printf "  %s\n" "--platforms"
+    printf "    Clear only the cached platform list\n"
+    echo
+
+    printf "  %s\n" "--help, -h"
+    printf "    Show this help\n"
+    echo
+
+    printf "%s\n" "Examples:"
+    printf "  hasheous cache clear\n"
+    printf "  hasheous cache clear --lookups\n"
+    echo
+
+  fi
+}
+
 hasheous_completions_usage() {
   printf "hasheous completions - Print a shell completion script\n\n"
 
@@ -566,6 +645,32 @@ hasheous_cache_write() {
 
 hasheous_cache_fresh() {
   [[ -n $(find "$1" -mmin "-$2" 2>/dev/null) ]]
+}
+
+hasheous_cache_dir() {
+  local file
+
+  file=$(hasheous_cache_file x)
+  echo "${file%/*}"
+}
+
+hasheous_cache_size() {
+  local kb
+
+  kb=$(du -sk "$1" 2>/dev/null | cut -f 1) || true
+  kb=${kb:-0}
+  if ((kb < 1024)); then
+    echo "$kb KB"
+  else
+    echo "$((kb / 1024)).$((kb % 1024 * 10 / 1024)) MB"
+  fi
+}
+
+hasheous_cache_counts() {
+  local dir
+
+  dir=$(hasheous_cache_dir)/lookups
+  echo "$(find "$dir" -name '*.json' 2>/dev/null | wc -l | tr -d ' ') $(find "$dir" -name '*.miss' 2>/dev/null | wc -l | tr -d ' ')"
 }
 
 hasheous_settings_resolve() {
@@ -1809,7 +1914,7 @@ hasheous_status_command() {
     "Client API key:" "$(set_or_not "$hasheous_client_api_key")" \
     "Timeout:" "$timeout" \
     "HTTP client:" "$hasheous_http_client" \
-    "Cache:" "${cache%/*}"
+    "Cache:" "${cache%/*} ($(hasheous_cache_size "${cache%/*}"))"
   echo
   echo "Dependencies:"
   {
@@ -1955,6 +2060,64 @@ hasheous_config_set_command() {
   env_var=HASHEOUS_${key^^}
   if [[ -n ${!env_var:-} ]]; then
     echo "Note: $env_var is set, and it overrides the config file." >&2
+  fi
+
+}
+
+hasheous_cache_show_command() {
+
+  dir=$(hasheous_cache_dir)
+  read -r matches misses < <(hasheous_cache_counts)
+
+  platforms="not cached"
+  if [[ -f $dir/platforms.json ]]; then
+    platforms="cached"
+    if ! hasheous_cache_fresh "$dir/platforms.json" 1440; then
+      platforms+=", over a day old, so it will be fetched again"
+    fi
+  fi
+
+  printf '%-11s %s\n' \
+    "Folder:" "$dir" \
+    "Lookups:" "$matches matched, kept for a week; $misses not found, kept for a day" \
+    "Platforms:" "$platforms" \
+    "Size:" "$(hasheous_cache_size "$dir")"
+
+}
+
+hasheous_cache_clear_command() {
+
+  dir=$(hasheous_cache_dir)
+  read -r matches misses < <(hasheous_cache_counts)
+  lookups=$((matches + misses))
+
+  # Without --lookups or --platforms, clear both.
+  if [[ -z ${args[--lookups]:-} && -z ${args[--platforms]:-} ]]; then
+    args[--lookups]=1
+    args[--platforms]=1
+  fi
+
+  cleared=()
+  if [[ -n ${args[--lookups]:-} ]]; then
+    rm -rf "$dir/lookups"
+    if ((lookups > 0)); then
+      cleared+=("$lookups cached lookup$( ((lookups == 1)) || echo s)")
+    fi
+  fi
+  if [[ -n ${args[--platforms]:-} ]]; then
+    if [[ -f $dir/platforms.json ]]; then
+      cleared+=("the platform list")
+    fi
+    rm -f "$dir/platforms.json"
+  fi
+  rmdir "$dir" 2>/dev/null || true
+
+  if ((${#cleared[@]} == 0)); then
+    echo "Nothing to clear in $dir"
+  elif ((${#cleared[@]} == 1)); then
+    echo "Cleared ${cleared[0]} from $dir"
+  else
+    echo "Cleared ${cleared[0]} and ${cleared[1]} from $dir"
   fi
 
 }
@@ -2145,6 +2308,13 @@ parse_requirements() {
       action="config"
       shift
       hasheous_config_parse_requirements "$@"
+      shift $#
+      ;;
+
+    cache)
+      action="cache"
+      shift
+      hasheous_cache_parse_requirements "$@"
       shift $#
       ;;
 
@@ -3168,6 +3338,209 @@ hasheous_config_set_parse_requirements() {
 
 }
 
+hasheous_cache_parse_requirements() {
+  local key
+
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        hasheous_cache_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  action=${1:-}
+
+  case $action in
+    -*) ;;
+
+    show)
+      action="show"
+      shift
+      hasheous_cache_show_parse_requirements "$@"
+      shift $#
+      ;;
+
+    clear)
+      action="clear"
+      shift
+      hasheous_cache_clear_parse_requirements "$@"
+      shift $#
+      ;;
+
+    "")
+      hasheous_cache_usage >&2
+      exit 1
+      ;;
+
+    *)
+      printf "invalid command: %s\n" "$action" >&2
+      exit 1
+      ;;
+
+  esac
+
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\nRun 'hasheous COMMAND --help' for its options. Global options (--url, --api-key, --config) go before the command.\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+}
+
+hasheous_cache_show_parse_requirements() {
+  local key
+
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        hasheous_cache_show_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  action="cache show"
+
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\nRun 'hasheous COMMAND --help' for its options. Global options (--url, --api-key, --config) go before the command.\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+}
+
+hasheous_cache_clear_parse_requirements() {
+  local key
+
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        hasheous_cache_clear_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  action="cache clear"
+
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+
+      --lookups)
+
+        args['--lookups']=1
+        shift
+        ;;
+
+      --platforms)
+
+        args['--platforms']=1
+        shift
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\nRun 'hasheous COMMAND --help' for its options. Global options (--url, --api-key, --config) go before the command.\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+}
+
 hasheous_completions_parse_requirements() {
   local key
 
@@ -3480,6 +3853,11 @@ hasheous_completion() {
         hasheous_config_completion "$completion_current" "$@"
         return
         ;;
+      cache)
+        shift
+        hasheous_cache_completion "$completion_current" "$@"
+        return
+        ;;
       completions)
         shift
         hasheous_completions_completion "$completion_current" "$@"
@@ -3539,7 +3917,7 @@ hasheous_completion() {
         ;;
     esac
   done
-  completion_candidates "$completion_current" lookup search thumb platforms status api config completions
+  completion_candidates "$completion_current" lookup search thumb platforms status api config cache completions
 
   if [[ $completion_current == -* ]]; then
     completion_flag_candidates --help "$completion_current" --help -h
@@ -4094,6 +4472,95 @@ hasheous_config_set_completion() {
 
 }
 
+hasheous_cache_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      show)
+        shift
+        hasheous_cache_show_completion "$completion_current" "$@"
+        return
+        ;;
+      clear)
+        shift
+        hasheous_cache_clear_completion "$completion_current" "$@"
+        return
+        ;;
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+  completion_candidates "$completion_current" show clear
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+  fi
+
+}
+
+hasheous_cache_show_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+  fi
+
+}
+
+hasheous_cache_clear_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --lookups)
+        completion_blocked_flags["--lookups"]=1
+
+        shift
+        ;;
+      --platforms)
+        completion_blocked_flags["--platforms"]=1
+
+        shift
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --lookups "$completion_current" --lookups
+    completion_flag_candidates --platforms "$completion_current" --platforms
+  fi
+
+}
+
 hasheous_completions_completion() {
   local completion_current="$1"
   local completion_arg_index=0
@@ -4140,7 +4607,8 @@ before_hook() {
     completions) ;;
     # `config set` may create the config file, or fix a bad value in it.
     # `config show` shows the settings before saying what is wrong with them.
-    "config set" | "config show" | status) hasheous_settings_resolve lenient ;;
+    # `cache` doesn't talk to Hasheous, so only needs the URL to find its folder.
+    "config set" | "config show" | status | "cache show" | "cache clear") hasheous_settings_resolve lenient ;;
     *) hasheous_settings_resolve ;;
   esac
 
@@ -4190,6 +4658,9 @@ run() {
     "config") hasheous_config_command ;;
     "config show") hasheous_config_show_command ;;
     "config set") hasheous_config_set_command ;;
+    "cache") hasheous_cache_command ;;
+    "cache show") hasheous_cache_show_command ;;
+    "cache clear") hasheous_cache_clear_command ;;
     "completions") hasheous_completions_command ;;
   esac
 }

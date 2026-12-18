@@ -312,6 +312,30 @@ commands:
       Environment variables, and the --url, --api-key, and --client-api-key
       flags, override the config file.
 
+- name: cache
+  help: Show or clear what hasheous keeps in its cache folder
+  group: Setup
+  footer: |-
+    Lookups are kept for a week, or a day when nothing matched, and the platform
+    list for a day, so asking again is quick. The cache is a folder for each
+    server, in ~/.cache/hasheous, or hasheous in XDG_CACHE_HOME. --refresh on
+    lookup, thumb, and platforms skips it for one run.
+
+  commands:
+  - name: show
+    help: Show the cache folder, how many lookups it holds, and its size
+
+  - name: clear
+    help: Clear the cache for the server in use. Without options, clears it all.
+    flags:
+    - long: --lookups
+      help: Clear only the cached lookups
+    - long: --platforms
+      help: Clear only the cached platform list
+    examples:
+    - hasheous cache clear
+    - hasheous cache clear --lookups
+
 - name: completions
   help: Print a shell completion script
   group: Setup

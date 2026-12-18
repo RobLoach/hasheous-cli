@@ -26,3 +26,34 @@ hasheous_cache_write() {
 hasheous_cache_fresh() {
   [[ -n $(find "$1" -mmin "-$2" 2>/dev/null) ]]
 }
+
+## Print the cache folder for the server in use.
+hasheous_cache_dir() {
+  local file
+
+  file=$(hasheous_cache_file x)
+  echo "${file%/*}"
+}
+
+## Print how much space FILE or folder takes, e.g. "12 KB" or "2.7 MB".
+## Usage: hasheous_cache_size PATH
+hasheous_cache_size() {
+  local kb
+
+  kb=$(du -sk "$1" 2>/dev/null | cut -f 1) || true
+  kb=${kb:-0}
+  if ((kb < 1024)); then
+    echo "$kb KB"
+  else
+    echo "$((kb / 1024)).$((kb % 1024 * 10 / 1024)) MB"
+  fi
+}
+
+## Print how many lookups are cached: those that matched, then those that
+## didn't, separated by a space.
+hasheous_cache_counts() {
+  local dir
+
+  dir=$(hasheous_cache_dir)/lookups
+  echo "$(find "$dir" -name '*.json' 2>/dev/null | wc -l | tr -d ' ') $(find "$dir" -name '*.miss' 2>/dev/null | wc -l | tr -d ' ')"
+}
