@@ -278,16 +278,19 @@ describe "update"
     approve "cmp tmp/bin/hasheous fixtures/https---raw-githubusercontent-com-robloach-hasheous-cli-HEAD-hasheous.sh && ls tmp/bin" "update_replaced"
     approve "update tmp/bin/hasheous" "update_up_to_date"
 
-  it "updates the file a symlink points to"
-    cp ../hasheous tmp/bin/hasheous
-    ln -sf hasheous tmp/bin/link
-    approve "update tmp/bin/link && ls -l tmp/bin | grep -o 'link.*'" "update_symlink"
+  # Git Bash's ln -s copies the file instead of making a symlink.
+  if [[ $OSTYPE != msys && $OSTYPE != cygwin ]]; then
+    it "updates the file a symlink points to"
+      cp ../hasheous tmp/bin/hasheous
+      ln -sf hasheous tmp/bin/link
+      approve "update tmp/bin/link && ls -l tmp/bin | grep -o 'link.*'" "update_symlink"
+  fi
 
   it "leaves hasheous alone when the download isn't a hasheous script"
     cp ../hasheous tmp/bin/hasheous
     approve "bash -c 'source ../hasheous; hasheous_fetch() { hasheous_status=200; echo \"<html>\" >\"\$3/body\"; }; start update' tmp/bin/hasheous 2>&1" "update_not_a_script"
     expect_exit_code 1
-    approve "cmp ../hasheous tmp/bin/hasheous && ls -A tmp/bin" "update_left_alone"
+    approve "cmp ../hasheous tmp/bin/hasheous && ls -A tmp/bin | grep -v '^link$'" "update_left_alone"
 
 describe "search"
   it "needs a client API key"
