@@ -61,6 +61,7 @@ Run `hasheous platforms "NAME"` with words from the platform's full name, e.g. `
 | `platforms [NAME]` | Platforms in the database, or those whose name contains `NAME`, ignoring case (fetches them all, then caches them for a day). Names are spelled out, so search for words, not abbreviations: `"super nintendo"`, not `snes`. | `--page`, `--take`, `--refresh` (with `NAME`, skip the cache), `--json` |
 | `status` | Whether the server is up, the settings in effect (API keys only shown as set or not), and which tools are installed, with what each is for. Exits 6 if the server can't be reached, or 3 if the config file has a problem. | |
 | `cache show`, `cache clear` | Show the cache folder, its lookups, and size; or clear it. Only clear it when the user asks. | `--lookups`, `--platforms` (with `clear`) |
+| `update` | Replace the installed `hasheous` with the latest from GitHub. Only run it when the user asks to update the CLI. | |
 | `config show` | Settings in effect (API keys masked). `hasheous config set --help` says what each setting is, including the difference between `api_key` and `client_api_key`. | |
 | `api METHOD PATH` | Any [API](https://hasheous.org/swagger/index.html) endpoint, relative to `/api/v1` | `--data JSON\|@FILE\|-` |
 
@@ -94,4 +95,4 @@ This skill runs the `hasheous` CLI, which isn't part of the skill. **When you in
 
 4. Make it runnable: `chmod +x ~/.local/bin/hasheous`.
 5. Run `hasheous --version`. If the command isn't found, use `~/.local/bin/hasheous` for now, and tell the user to add `~/.local/bin` to their `PATH`.
-6. To update the CLI when the user asks, repeat steps 3 to 5.
+6. To update the CLI when the user asks, run `hasheous update`. If that command doesn't exist yet, repeat steps 3 to 5.

@@ -43,6 +43,8 @@ curl -fsSL --create-dirs -o ~/.local/bin/hasheous https://raw.githubusercontent.
 chmod +x ~/.local/bin/hasheous
 ```
 
+Later, `hasheous update` replaces it with the latest version.
+
 Or by cloning the repository:
 
 ```bash
@@ -147,6 +149,7 @@ hasheous platforms                                         # platforms Hasheous 
 hasheous platforms --take 100 --page 2
 hasheous platforms nintendo                                # platforms whose name contains this
 hasheous status                                            # server, settings, and installed tools
+hasheous update                                            # update hasheous to the latest version
 ```
 
 ### Lookup
