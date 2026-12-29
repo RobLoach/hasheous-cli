@@ -342,6 +342,7 @@ commands:
   footer: |-
     Downloads hasheous from https://github.com/robloach/hasheous-cli and puts it
     in place of the one running, following a symlink to the file it points to.
+    When mise installed hasheous, run mise upgrade instead.
 
 - name: completions
   help: Print a shell completion script

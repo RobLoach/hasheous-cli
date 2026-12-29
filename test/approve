@@ -292,6 +292,17 @@ describe "update"
     expect_exit_code 1
     approve "cmp ../hasheous tmp/bin/hasheous && ls -A tmp/bin | grep -v '^link$'" "update_left_alone"
 
+  it "leaves hasheous to mise when mise installed it"
+    mkdir -p tmp/mise/installs/github-robloach-hasheous-cli/0.3.0 tmp/data/installs/hasheous/0.3.0
+    cp ../hasheous tmp/mise/installs/github-robloach-hasheous-cli/0.3.0/hasheous
+    approve "update tmp/mise/installs/github-robloach-hasheous-cli/0.3.0/hasheous" "update_mise"
+    expect_exit_code 1
+    cp ../hasheous tmp/data/installs/hasheous/0.3.0/hasheous
+    touch tmp/data/installs/hasheous/.mise.backend.toml
+    approve "update tmp/data/installs/hasheous/0.3.0/hasheous" "update_mise_data_dir"
+    expect_exit_code 1
+    approve "cmp ../hasheous tmp/mise/installs/github-robloach-hasheous-cli/0.3.0/hasheous && cmp ../hasheous tmp/data/installs/hasheous/0.3.0/hasheous && echo unchanged" "update_mise_unchanged"
+
 describe "search"
   it "needs a client API key"
     approve "hasheous search 'super mario world'" "search_no_key"

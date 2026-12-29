@@ -1,0 +1,18 @@
+# Tools and tasks for working on hasheous: mise install, then mise run test.
+[tools]
+ruby = "3.4"
+bashly = "2.0.0"
+shellcheck = "latest"
+jq = "latest"
+
+[tasks.generate]
+description = "Generate hasheous from src/"
+run = "bashly generate"
+
+[tasks.lint]
+description = "Run ShellCheck"
+run = "shellcheck hasheous test/approve"
+
+[tasks.test]
+description = "Run the approval tests"
+run = "test/approve"
