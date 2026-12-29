@@ -1,5 +1,6 @@
 # Tools and tasks for working on hasheous: mise install, then mise run test.
 [tools]
+# Bashly is a Ruby gem, and mise doesn't install Ruby for it.
 ruby = "3.4"
 bashly = "2.0.0"
 shellcheck = "latest"
