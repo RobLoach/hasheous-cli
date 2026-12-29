@@ -16,7 +16,7 @@ allowed-tools: Bash(hasheous lookup:*) Bash(hasheous search:*) Bash(hasheous thu
 ## Before you start
 
 1. Run `command -v hasheous`. If it prints nothing, the CLI wasn't installed with this skill; follow [Install hasheous](#install-hasheous) below.
-2. It uses https://hasheous.org without any setup, and lookups need no API key. If a command fails with a config error, or something seems wrong, run `hasheous status` and tell the user what it says: it shows the server, the settings, and any missing tools. Never ask for, print, or read the API keys or the config file.
+2. It uses https://hasheous.org without any setup, and lookups need no API key. If a command fails with a config error, or something seems wrong, run `hasheous status` and tell the user what it says: it shows the server, the settings, and any missing tools. Never ask for, print, or read the API keys, the config file, or the `HASHEOUS_*` variables in mise's `[env]` (`mise env` prints them).
 
 ## Rules
 
@@ -61,7 +61,7 @@ Run `hasheous platforms "NAME"` with words from the platform's full name, e.g. `
 | `platforms [NAME]` | Platforms in the database, or those whose name contains `NAME`, ignoring case (fetches them all, then caches them for a day). Names are spelled out, so search for words, not abbreviations: `"super nintendo"`, not `snes`. | `--page`, `--take`, `--refresh` (with `NAME`, skip the cache), `--json` |
 | `status` | Whether the server is up, the settings in effect (API keys only shown as set or not), and which tools are installed, with what each is for. Exits 6 if the server can't be reached, or 3 if the config file has a problem. | |
 | `cache show`, `cache clear` | Show the cache folder, its lookups, and size; or clear it. Only clear it when the user asks. | `--lookups`, `--platforms` (with `clear`) |
-| `update` | Replace the installed `hasheous` with the latest from GitHub. Only run it when the user asks to update the CLI. | |
+| `update` | Replace the installed `hasheous` with the latest from GitHub. Only run it when the user asks to update the CLI. When mise installed it, it exits 1 saying so; run `mise upgrade` instead. | |
 | `config show` | Settings in effect (API keys masked). `hasheous config set --help` says what each setting is, including the difference between `api_key` and `client_api_key`. | |
 | `api METHOD PATH` | Any [API](https://hasheous.org/swagger/index.html) endpoint, relative to `/api/v1` | `--data JSON\|@FILE\|-` |
 
@@ -80,7 +80,8 @@ This skill runs the `hasheous` CLI, which isn't part of the skill. **When you in
 
 1. Run `hasheous --version`. If it prints a version, the CLI is already installed: stop here, and leave it as it is. Only reinstall it when the user asks to update it.
 2. Check the requirements: `bash --version` must show 4.3 or newer (macOS comes with 3.2; the user needs `brew install bash`), and `command -v jq` plus `command -v curl` or `command -v wget` must each print a path (wget must be GNU Wget 1.15+, not BusyBox). If something is missing, tell the user what and how to get it. Don't run a package manager yourself.
-3. Download the script into `~/.local/bin`:
+3. If `command -v mise` prints a path, ask the user whether to install it with mise instead. On a yes, run `mise use -g 'github:robloach/hasheous-cli[asset_pattern=hasheous]'` and skip to step 5.
+4. Otherwise, download the script into `~/.local/bin`:
 
    ```bash
    mkdir -p ~/.local/bin
@@ -93,6 +94,6 @@ This skill runs the `hasheous` CLI, which isn't part of the skill. **When you in
    gh api -H 'Accept: application/vnd.github.raw' repos/robloach/hasheous-cli/contents/hasheous >~/.local/bin/hasheous
    ```
 
-4. Make it runnable: `chmod +x ~/.local/bin/hasheous`.
-5. Run `hasheous --version`. If the command isn't found, use `~/.local/bin/hasheous` for now, and tell the user to add `~/.local/bin` to their `PATH`.
-6. To update the CLI when the user asks, run `hasheous update`. If that command doesn't exist yet, repeat steps 3 to 5.
+   Then make it runnable: `chmod +x ~/.local/bin/hasheous`.
+5. Run `hasheous --version`. If the command isn't found, use `~/.local/bin/hasheous` for now, and tell the user to add `~/.local/bin` to their `PATH`. After a mise install, use `mise exec -- hasheous` instead, and tell the user to activate mise in their shell.
+6. To update the CLI when the user asks, run `hasheous update`, or `mise upgrade` if mise installed it. If `update` doesn't exist yet, repeat steps 4 and 5.

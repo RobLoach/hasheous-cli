@@ -14,16 +14,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: ruby/setup-ruby@v1
-        with:
-          ruby-version: "3.4"
-
-      - name: Install Bashly
-        run: gem install bashly --version 2.0.0
+      # Installs Ruby, Bashly, and ShellCheck from mise.toml.
+      - uses: jdx/mise-action@v5
 
       - name: Check that hasheous is generated from src/
         run: |
-          bashly generate
+          mise run generate
           git diff --exit-code || {
             echo "::error::hasheous is out of date. Run bashly generate and commit the result."
             exit 1
@@ -39,10 +35,10 @@ jobs:
           }
 
       - name: ShellCheck
-        run: shellcheck hasheous test/approve
+        run: mise run lint
 
       - name: Test
-        run: test/approve
+        run: mise run test
 
   macos:
     name: Test on macOS

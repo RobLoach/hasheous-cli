@@ -16,8 +16,16 @@ while [[ -L $self ]]; do
   fi
 done
 
-# The download goes next to hasheous, so moving it into place is one step.
 dir=$(dirname "$self")
+
+# mise keeps the version it installed, and would put it back, so leave it to
+# mise. Its installs are in mise/installs/, or next to a .mise.backend.toml
+# when MISE_DATA_DIR moves them.
+if [[ $self == */mise/installs/* || -f $(dirname "$dir")/.mise.backend.toml ]]; then
+  hasheous_die "$self was installed with mise, so update it with: mise upgrade"
+fi
+
+# The download goes next to hasheous, so moving it into place is one step.
 if [[ ! -w $dir ]]; then
   hasheous_die "can't write to $dir, so $self can't be updated. Run hasheous update as a user who can."
 fi

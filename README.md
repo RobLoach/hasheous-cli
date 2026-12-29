@@ -52,6 +52,14 @@ $ git clone https://github.com/robloach/hasheous-cli.git
 $ install -m 755 hasheous-cli/hasheous ~/.local/bin/hasheous
 ```
 
+Or with [mise](https://mise.jdx.dev), which needs to be told which release file to use:
+
+```bash
+mise use -g 'github:robloach/hasheous-cli[asset_pattern=hasheous]'
+```
+
+mise can install jq as well, with `mise use -g jq`. Update a mise install with `mise upgrade`, rather than `hasheous update`.
+
 Run `hasheous status` to ensure dependencies are met:
 
 ```bash
@@ -117,6 +125,13 @@ The `--url`, `--api-key`, and `--config` flags go before the command:
 
 ```bash
 hasheous -u https://hasheous.example.com status
+```
+
+With mise, the environment variables can go in its `[env]`. Keep keys in a file that isn't committed, such as `mise.local.toml` or `~/.config/mise/config.toml`:
+
+```toml
+[env]
+HASHEOUS_API_KEY = { value = "YOUR_API_KEY", redact = true }
 ```
 
 Verify configuration with `hasheous config show`, or `hasheous status`, which also checks the server and the tools `hasheous` uses.
@@ -256,6 +271,8 @@ bashly generate   # settings.yml makes this the production build
 shellcheck hasheous test/approve
 test/approve
 ```
+
+With [mise](https://mise.jdx.dev), `mise install` gets the Ruby, Bashly, and ShellCheck that CI uses, and `mise run generate`, `mise run lint`, and `mise run test` run the same three steps.
 
 ## License
 
